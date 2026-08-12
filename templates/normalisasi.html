@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Normalisasi - PDAM Baqa{% endblock %}
+
+{% block content %}
+<div class="page-title">Preprocessing: Normalisasi Min-Max</div>
+<div class="page-subtitle">Rumus: x_norm = (x - min(x)) / (max(x) - min(x)) — dihitung otomatis dengan sklearn MinMaxScaler</div>
+
+<div class="step-indicator">
+  <div class="step-pill done"><i class="bi bi-check-circle-fill"></i> Upload Data</div>
+  <span class="step-arrow"><i class="bi bi-chevron-right"></i></span>
+  <div class="step-pill current"><i class="bi bi-2-circle-fill"></i> Normalisasi</div>
+  <span class="step-arrow"><i class="bi bi-chevron-right"></i></span>
+  <div class="step-pill"><i class="bi bi-3-circle"></i> Validasi K</div>
+  <span class="step-arrow"><i class="bi bi-chevron-right"></i></span>
+  <div class="step-pill"><i class="bi bi-4-circle"></i> Clustering</div>
+  <span class="step-arrow"><i class="bi bi-chevron-right"></i></span>
+  <div class="step-pill"><i class="bi bi-5-circle"></i> Hasil & Insight</div>
+</div>
+
+<div class="panel mb-3">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div>
+      <div class="panel-title mb-1">Jalankan Normalisasi</div>
+      <p class="text-muted small mb-0">Total data mentah siap diproses: <strong>{{ n_raw }}</strong> baris.</p>
+    </div>
+    <form method="post">
+      <button type="submit" class="btn btn-primary-app">
+        <i class="bi bi-lightning-fill me-1"></i> {{ "Jalankan Ulang Normalisasi" if has_norm else "Jalankan Normalisasi" }}
+      </button>
+    </form>
+  </div>
+</div>
+
+{% if has_norm %}
+<div class="panel">
+  <div class="panel-title">Hasil Normalisasi (preview 100 baris pertama)</div>
+  <div class="table-responsive" style="max-height:520px; overflow-y:auto;">
+    <table class="table table-app table-sm mb-0">
+      <thead>
+        <tr>
+          <th>No. Sambungan</th>
+          <th>Nama</th>
+          <th>Avg Pakai</th>
+          <th>Avg Tagihan</th>
+          <th>Total Tagihan</th>
+          <th>Jml Periode</th>
+          <th class="text-primary">Norm Pakai</th>
+          <th class="text-primary">Norm Tagihan</th>
+          <th class="text-primary">Norm Total</th>
+          <th class="text-primary">Norm Periode</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in preview %}
+        <tr>
+          <td>{{ r.nosamb }}</td>
+          <td>{{ r.nama }}</td>
+          <td>{{ "%.2f"|format(r.avg_pakai) }}</td>
+          <td>{{ "%.2f"|format(r.avg_tagihan) }}</td>
+          <td>{{ "%.2f"|format(r.total_tagihan) }}</td>
+          <td>{{ r.jumlah_periode }}</td>
+          <td>{{ "%.4f"|format(r.norm_pakai) }}</td>
+          <td>{{ "%.4f"|format(r.norm_tagihan) }}</td>
+          <td>{{ "%.4f"|format(r.norm_total) }}</td>
+          <td>{{ "%.4f"|format(r.norm_periode) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="text-end mt-3">
+  <a href="{{ url_for('validasi_k') }}" class="btn btn-primary-app">
+    Lanjut ke Validasi K <i class="bi bi-arrow-right ms-1"></i>
+  </a>
+</div>
+{% else %}
+<div class="panel text-center text-muted py-5">
+  <i class="bi bi-sliders fs-1 d-block mb-2"></i>
+  Klik "Jalankan Normalisasi" untuk memproses data mentah menjadi data ternormalisasi.
+</div>
+{% endif %}
+
+{% endblock %}

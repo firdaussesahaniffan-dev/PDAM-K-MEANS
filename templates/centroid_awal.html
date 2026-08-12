@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Centroid Awal - PDAM Baqa{% endblock %}
+
+{% block content %}
+<div class="page-title">Centroid Awal (Inisialisasi K-Means, k=3)</div>
+<div class="page-subtitle">Metode: K-MEANS++ (identik dengan algoritma scikit-learn init='k-means++', random_state={{ result.random_state }}) -- bukan lagi metode persentil</div>
+
+{% if not has_normalized %}
+<div class="panel text-center py-5">
+  <i class="bi bi-sliders fs-1 text-muted mb-2"></i>
+  <p class="text-muted mb-0">Jalankan Normalisasi terlebih dahulu.</p>
+  <a href="{{ url_for('normalisasi') }}" class="btn btn-primary-app mt-3">Ke Normalisasi</a>
+</div>
+{% else %}
+
+<div class="panel mb-3">
+  <div class="panel-title mb-2">Bagaimana Centroid Awal Ditentukan (K-Means++)</div>
+  <ol class="text-muted small mb-0">
+    <li>Hitung <strong>Score_AvgNorm</strong> = rata-rata dari 4 fitur ternormalisasi (Norm_Pakai, Norm_Tagihan, Norm_Total, Norm_Periode) untuk setiap pelanggan (N = {{ result.n }}, outlier sudah dikecualikan) -- hanya dipakai untuk mengurutkan label C1..Ck, bukan untuk memilih titik awal.</li>
+    <li>Titik pertama dipilih <strong>secara acak</strong> (seed tetap, random_state={{ result.random_state }}) sebagai centroid pertama.</li>
+    <li>Titik-titik berikutnya dipilih dengan <strong>probabilitas proporsional terhadap D² (kuadrat jarak minimum)</strong> ke centroid-centroid yang sudah terpilih sebelumnya -- semakin jauh dari centroid yang ada, semakin besar peluangnya terpilih.</li>
+    <li>Ketiga titik yang terpilih lalu diurutkan ascending berdasarkan Score_AvgNorm-nya sendiri dan diberi label <strong>C1 (rendah) → C2 (sedang) → C3 (tinggi)</strong>, supaya penomoran cluster akhir tetap konsisten dengan sheet HASIL_CLUSTER & KARAKTERISTIK_CLUSTER.</li>
+    <li>Pendekatan ini deterministik (random_state tetap) dan merupakan metode inisialisasi standar K-Means++ yang dipakai scikit-learn secara default -- hasil clustering akhir per pelanggan tidak berubah dibanding metode persentil sebelumnya.</li>
+  </ol>
+</div>
+
+<div class="panel mb-3">
+  <div class="panel-title mb-3">Urutan Pemilihan K-Means++ (Langkah 1, 2, 3, ...)</div>
+  <div class="table-responsive">
+    <table class="table-app w-100">
+      <thead>
+        <tr>
+          <th>Langkah</th><th>No. Sambungan</th><th>Nama</th><th class="text-end">Score_AvgNorm</th><th>Keterangan</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for l in result.langkah_pemilihan %}
+        <tr>
+          <td><strong>{{ l.langkah }}</strong></td>
+          <td><a href="{{ url_for('detail_pelanggan', nosamb=l.nosamb) }}">{{ l.nosamb }}</a></td>
+          <td>{{ l.nama }}</td>
+          <td class="text-end">{{ "%.6f"|format(l.score_avgnorm) }}</td>
+          <td class="text-muted small">
+            {% if l.langkah == 1 %}Dipilih acak (seed tetap) sebagai centroid pertama.
+            {% else %}Dipilih dengan probabilitas proporsional D² ke centroid Langkah 1{% if l.langkah > 2 %}–{{ l.langkah - 1 }}{% endif %}.{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-title mb-3">Centroid Awal Terpilih</div>
+  <div class="table-responsive">
+    <table class="table-app w-100">
+      <thead>
+        <tr>
+          <th>Centroid</th><th>No. Sambungan</th><th>Nama</th>
+          <th class="text-end">Norm Pakai</th><th class="text-end">Norm Tagihan</th>
+          <th class="text-end">Norm Total</th><th class="text-end">Norm Periode</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in result.centroid_awal %}
+        <tr>
+          <td><strong>C{{ loop.index }}</strong></td>
+          <td><a href="{{ url_for('detail_pelanggan', nosamb=c.nosamb) }}">{{ c.nosamb }}</a></td>
+          <td>{{ c.nama }}</td>
+          <td class="text-end">{{ "%.6f"|format(c.norm_pakai) }}</td>
+          <td class="text-end">{{ "%.6f"|format(c.norm_tagihan) }}</td>
+          <td class="text-end">{{ "%.6f"|format(c.norm_total) }}</td>
+          <td class="text-end">{{ "%.6f"|format(c.norm_periode) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <a href="{{ url_for('proses_kmeans') }}" class="btn btn-primary-app mt-3">Lihat Proses Iterasi &rarr;</a>
+</div>
+
+{% endif %}
+{% endblock %}

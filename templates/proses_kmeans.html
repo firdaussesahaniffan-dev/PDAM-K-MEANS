@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}Proses K-Means - PDAM Baqa{% endblock %}
+
+{% block content %}
+<div class="page-title">Proses K-Means (Iterasi)</div>
+<div class="page-subtitle">Centroid Awal &rarr; Euclidean Distance &rarr; Assign Cluster &rarr; Update Centroid &rarr; Ulangi sampai Konvergen</div>
+
+{% if not has_normalized %}
+<div class="panel text-center py-5">
+  <i class="bi bi-sliders fs-1 text-muted mb-2"></i>
+  <p class="text-muted mb-0">Jalankan Normalisasi terlebih dahulu.</p>
+  <a href="{{ url_for('normalisasi') }}" class="btn btn-primary-app mt-3">Ke Normalisasi</a>
+</div>
+{% else %}
+
+<div class="panel mb-3">
+  <div class="d-flex flex-wrap gap-4">
+    <div class="info-row" style="flex-direction:column;align-items:flex-start;border:none;">
+      <span class="info-label">KONVERGEN PADA ITERASI KE-</span>
+      <span class="info-value fs-3">{{ result.n_iterasi_konvergen }}</span>
+    </div>
+    <div class="info-row" style="flex-direction:column;align-items:flex-start;border:none;">
+      <span class="info-label">SSE AKHIR</span>
+      <span class="info-value fs-3">{{ "%.4f"|format(result.final_sse) }}</span>
+    </div>
+    <div class="info-row" style="flex-direction:column;align-items:flex-start;border:none;">
+      <span class="info-label">JUMLAH PELANGGAN (N)</span>
+      <span class="info-value fs-3">{{ result.n }}</span>
+    </div>
+  </div>
+</div>
+
+<div class="panel mb-3">
+  <div class="panel-title mb-2">Grafik Penurunan SSE per Iterasi</div>
+  <canvas id="sseIterChart" height="90"></canvas>
+</div>
+
+<div class="panel mb-3">
+  <div class="panel-title mb-2">Ringkasan Tiap Iterasi</div>
+  <p class="text-muted small">D(C1), D(C2), D(C3) di bawah adalah jumlah pelanggan yang masuk ke masing-masing cluster pada iterasi tsb (bukan jarak individual -- untuk jarak per-pelanggan, lihat detail pelanggan).</p>
+  <div class="table-responsive">
+    <table class="table-app w-100">
+      <thead>
+        <tr>
+          <th>Iterasi</th>
+          {% for i in range(result.k) %}<th class="text-end">Jml di C{{ i+1 }}</th>{% endfor %}
+          <th class="text-end">SSE</th>
+          <th class="text-end">Pelanggan Pindah Cluster</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for it in result.iterations %}
+        <tr>
+          <td><strong>{{ it.iterasi }}</strong></td>
+          {% for jc in it.jumlah_per_cluster %}<td class="text-end">{{ jc }}</td>{% endfor %}
+          <td class="text-end">{{ "%.4f"|format(it.sse) }}</td>
+          <td class="text-end">{{ it.n_pindah_cluster }}</td>
+          <td>
+            {% if it.converged %}
+            <span class="pill" style="background:#eafaf3;color:#1baf7a;">Konvergen</span>
+            {% else %}
+            <span class="pill" style="background:#fff3e0;color:#e8720c;">Berjalan</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-title mb-3">Centroid Final (Iterasi ke-{{ result.n_iterasi_konvergen }}, skala ternormalisasi)</div>
+  <div class="table-responsive">
+    <table class="table-app w-100">
+      <thead>
+        <tr><th>Cluster</th><th class="text-end">Norm Pakai</th><th class="text-end">Norm Tagihan</th><th class="text-end">Norm Total</th><th class="text-end">Norm Periode</th></tr>
+      </thead>
+      <tbody>
+        {% for c in result.iterations[-1].centroids %}
+        <tr>
+          <td><strong>Cluster {{ c.cluster|clabel }}</strong></td>
+          <td class="text-end">{{ "%.6f"|format(c.norm_pakai) }}</td>
+          <td class="text-end">{{ "%.6f"|format(c.norm_tagihan) }}</td>
+          <td class="text-end">{{ "%.6f"|format(c.norm_total) }}</td>
+          <td class="text-end">{{ "%.6f"|format(c.norm_periode) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <a href="{{ url_for('hasil_cluster') }}" class="btn btn-primary-app mt-3">Lihat Hasil Cluster &rarr;</a>
+</div>
+
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+{% if has_normalized %}
+<script>
+const iters = {{ result.iterations | tojson }};
+new Chart(document.getElementById('sseIterChart'), {
+  type: 'line',
+  data: {
+    labels: iters.map(i => 'Iterasi ' + i.iterasi),
+    datasets: [{ label: 'SSE', data: iters.map(i => i.sse), borderColor: '#2f6fed', backgroundColor: 'rgba(47,111,237,0.1)', fill: true, tension: 0.2 }]
+  },
+  options: { plugins: { legend: { display: false } } }
+});
+</script>
+{% endif %}
+{% endblock %}

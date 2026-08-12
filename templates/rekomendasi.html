@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% block title %}Rekomendasi - PDAM Baqa{% endblock %}
+
+{% block content %}
+<div class="page-title">Rekomendasi Tindakan</div>
+<div class="page-subtitle">Rekomendasi otomatis berdasarkan karakteristik tiap cluster hasil analisis</div>
+
+{% if has_cluster %}
+<div class="row g-3">
+  {% for r in recs %}
+  <div class="col-lg-6">
+    <div class="panel h-100">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <div>
+          <div class="fw-bold fs-5">Cluster {{ r.cluster_label|clabel }}</div>
+          <span class="pill" style="background:#eef3ff;color:#2f6fed;">{{ r.insight_label }}</span>
+        </div>
+        <div class="text-end">
+          <div class="text-muted small">Jumlah Pelanggan</div>
+          <div class="fw-bold fs-5">{{ r.jumlah_pelanggan }} ({{ r.persentase }}%)</div>
+        </div>
+      </div>
+      <hr>
+      <div class="small text-muted mb-2">
+        Rata-rata pemakaian: <strong>{{ "%.2f"|format(r.rata_avg_pakai) }}</strong> ·
+        Rata-rata tagihan: <strong>Rp {{ "{:,.0f}".format(r.rata_avg_tagihan) }}</strong>
+      </div>
+      <div class="p-3 rounded-3" style="background:#f6f8fc;">
+        <i class="bi bi-lightbulb-fill text-warning me-1"></i>
+        {{ r.rekomendasi }}
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="panel text-center text-muted py-5">
+  <i class="bi bi-lightbulb fs-1 d-block mb-2"></i>
+  Belum ada hasil clustering untuk dianalisis. Jalankan clustering terlebih dahulu di menu K-Means Clustering.
+  <div class="mt-3"><a href="{{ url_for('hasil_cluster') }}" class="btn btn-primary-app">Ke Halaman Clustering</a></div>
+</div>
+{% endif %}
+
+{% if has_cluster %}
+<!-- ================================================================= -->
+<!-- FITUR 7 (Tahap 2): Rekomendasi PER PELANGGAN, bukan hanya per      -->
+<!-- cluster -- supaya petugas tahu pelanggan mana dasar rekomendasi.   -->
+<!-- ================================================================= -->
+<div class="panel mt-4">
+  <div class="panel-title mb-2">Rekomendasi per Pelanggan</div>
+  <p class="text-muted small">Rekomendasi tiap pelanggan mengikuti karakteristik cluster tempat pelanggan tersebut berada (hasil clustering), sehingga jelas pelanggan mana yang menjadi dasar setiap rekomendasi.</p>
+
+  <form method="get" action="{{ url_for('rekomendasi') }}" class="row g-2 mb-3">
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold mb-1">Cluster</label>
+      <select name="cluster" class="form-select form-select-sm">
+        <option value="all" {{ 'selected' if table_filters.cluster in (None,'','all') }}>Semua Cluster</option>
+        {% for c in filter_options.clusters %}
+        <option value="{{ c }}" {{ 'selected' if table_filters.cluster|string == c|string }}>Cluster {{ c|clabel }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold mb-1">Gol</label>
+      <select name="gol" class="form-select form-select-sm">
+        <option value="all" {{ 'selected' if table_filters.gol in (None,'','all') }}>Semua Gol</option>
+        {% for g in filter_options.gols %}
+        <option value="{{ g }}" {{ 'selected' if table_filters.gol == g }}>{{ g }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold mb-1">Nama Golongan</label>
+      <select name="nama_golongan" class="form-select form-select-sm">
+        <option value="all" {{ 'selected' if table_filters.nama_golongan in (None,'','all') }}>Semua Nama Golongan</option>
+        {% for ng in filter_options.golongans %}
+        <option value="{{ ng }}" {{ 'selected' if table_filters.nama_golongan == ng }}>{{ ng }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold mb-1">Nama</label>
+      <input type="text" name="nama" value="{{ table_filters.nama }}" class="form-control form-control-sm" placeholder="Cari nama...">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold mb-1">No Samb</label>
+      <input type="text" name="nosamb" value="{{ table_filters.nosamb }}" class="form-control form-control-sm" placeholder="Cari no. samb...">
+    </div>
+    <div class="col-md-1 d-flex align-items-end">
+      <button type="submit" class="btn btn-primary-app btn-sm w-100"><i class="bi bi-search"></i></button>
+    </div>
+  </form>
+
+  {% if pelanggan_table.rows %}
+  {% set qs = {'cluster': table_filters.cluster, 'gol': table_filters.gol, 'nama_golongan': table_filters.nama_golongan, 'nama': table_filters.nama, 'nosamb': table_filters.nosamb, 'q': table_filters.q} %}
+  <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+    <div class="text-muted small">Menampilkan {{ pelanggan_table.rows|length }} dari {{ pelanggan_table.total }} pelanggan sesuai filter.</div>
+    <div class="d-flex gap-2">
+      <a href="{{ url_for('export_excel', **qs) }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-file-earmark-excel-fill me-1"></i> Export Excel (sesuai filter)</a>
+      <a href="{{ url_for('export_pdf', **qs) }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-file-earmark-pdf-fill me-1"></i> Export PDF (sesuai filter)</a>
+    </div>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-app table-sm mb-0">
+      <thead>
+        <tr>
+          {% for col, label in [('cluster_label','Cluster'), ('nosamb','No Samb'), ('nama','Nama'), ('gol','Gol'), ('nama_golongan','Nama Golongan'), ('','Karakteristik'), ('','Rekomendasi')] %}
+          {% if col %}
+          <th>
+            <a class="text-decoration-none text-dark" href="{{ url_for('rekomendasi', sort=col, dir=('desc' if table_sort==col and table_dir=='asc' else 'asc'), **qs) }}">
+              {{ label }}
+              {% if table_sort == col %}<i class="bi {{ 'bi-caret-up-fill' if table_dir=='asc' else 'bi-caret-down-fill' }}"></i>{% endif %}
+            </a>
+          </th>
+          {% else %}
+          <th>{{ label }}</th>
+          {% endif %}
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in pelanggan_table.rows %}
+        <tr>
+          <td><span class="pill" style="background:#eef3ff;color:#2f6fed;">Cluster {{ r.cluster_label|clabel }}</span></td>
+          <td><a href="{{ url_for('detail_pelanggan', nosamb=r.nosamb) }}">{{ r.nosamb }}</a></td>
+          <td>{{ r.nama }}</td>
+          <td>{{ r.gol or '-' }}</td>
+          <td>{{ r.nama_golongan or '-' }}</td>
+          <td>{{ r.karakteristik }}</td>
+          <td class="small">{{ r.rekomendasi }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if pelanggan_table.total_pages > 1 %}
+  <nav class="mt-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div class="text-muted small">Halaman {{ pelanggan_table.page }} dari {{ pelanggan_table.total_pages }}</div>
+    <ul class="pagination pagination-sm mb-0 flex-wrap" style="max-width:100%;">
+      <li class="page-item {{ 'disabled' if pelanggan_table.page == 1 }}">
+        <a class="page-link" href="{{ url_for('rekomendasi', page=pelanggan_table.page-1, sort=table_sort, dir=table_dir, **qs) }}">&laquo;</a>
+      </li>
+      {% for p in range([1, pelanggan_table.page-2]|max, [pelanggan_table.total_pages, pelanggan_table.page+2]|min + 1) %}
+      <li class="page-item {{ 'active' if p == pelanggan_table.page }}">
+        <a class="page-link" href="{{ url_for('rekomendasi', page=p, sort=table_sort, dir=table_dir, **qs) }}">{{ p }}</a>
+      </li>
+      {% endfor %}
+      <li class="page-item {{ 'disabled' if pelanggan_table.page == pelanggan_table.total_pages }}">
+        <a class="page-link" href="{{ url_for('rekomendasi', page=pelanggan_table.page+1, sort=table_sort, dir=table_dir, **qs) }}">&raquo;</a>
+      </li>
+    </ul>
+  </nav>
+  {% endif %}
+  {% else %}
+  <div class="text-center text-muted py-4">
+    <i class="bi bi-people fs-2 d-block mb-2"></i>
+    Tidak ada pelanggan yang cocok dengan filter/pencarian ini.
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

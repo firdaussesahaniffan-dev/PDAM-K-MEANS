@@ -1,0 +1,358 @@
+{% extends "base.html" %}
+{% block title %}Hasil Clustering - PDAM Baqa{% endblock %}
+
+{% block content %}
+<div class="page-title">K-Means Clustering — Hasil Akhir</div>
+<div class="page-subtitle">Jalankan clustering final, lihat visualisasi sebaran, dan karakteristik tiap cluster</div>
+
+<div class="step-indicator">
+  <div class="step-pill done"><i class="bi bi-check-circle-fill"></i> Upload Data</div>
+  <span class="step-arrow"><i class="bi bi-chevron-right"></i></span>
+  <div class="step-pill done"><i class="bi bi-check-circle-fill"></i> Normalisasi</div>
+  <span class="step-arrow"><i class="bi bi-chevron-right"></i></span>
+  <div class="step-pill done"><i class="bi bi-check-circle-fill"></i> Validasi K</div>
+  <span class="step-arrow"><i class="bi bi-chevron-right"></i></span>
+  <div class="step-pill current"><i class="bi bi-4-circle-fill"></i> Clustering</div>
+  <span class="step-arrow"><i class="bi bi-chevron-right"></i></span>
+  <div class="step-pill {{ 'done' if has_cluster }}"><i class="bi {{ 'bi-check-circle-fill' if has_cluster else 'bi-5-circle' }}"></i> Hasil & Insight</div>
+</div>
+
+<div class="panel mb-3">
+  <div class="panel-title">Jalankan Clustering Final</div>
+  <form method="post" action="{{ url_for('clustering_final') }}" class="row g-3 align-items-end" id="clusterForm">
+    <div class="col-md-4">
+      <label class="form-label small fw-semibold">Jumlah Cluster (k)</label>
+      <input type="number" min="2" max="10" name="k" value="{{ meta.k_final if meta else 3 }}" class="form-control">
+    </div>
+    <div class="col-md-5">
+      <label class="form-label small fw-semibold">Kombinasi Sumbu Scatter (X vs Y)</label>
+      <select id="axisPair" class="form-select">
+        <option value="avg_pakai|avg_tagihan" {{ 'selected' if feature_x == 'avg_pakai' and feature_y == 'avg_tagihan' }}>avg_pakai vs avg_tagihan</option>
+        <option value="avg_tagihan|total_tagihan" {{ 'selected' if feature_x == 'avg_tagihan' and feature_y == 'total_tagihan' }}>avg_tagihan vs total_tagihan</option>
+        <option value="avg_pakai|jumlah_periode" {{ 'selected' if feature_x == 'avg_pakai' and feature_y == 'jumlah_periode' }}>avg_pakai vs jumlah_periode</option>
+      </select>
+      <input type="hidden" name="feature_x" id="featureX" value="{{ feature_x }}">
+      <input type="hidden" name="feature_y" id="featureY" value="{{ feature_y }}">
+    </div>
+    <div class="col-md-3">
+      <button type="submit" class="btn btn-primary-app w-100">
+        <i class="bi bi-diagram-3-fill me-1"></i> Jalankan Clustering
+      </button>
+    </div>
+  </form>
+  <script>
+    const axisSelect = document.getElementById('axisPair');
+    const fx = document.getElementById('featureX');
+    const fy = document.getElementById('featureY');
+    function syncAxisFields() {
+      const [x, y] = axisSelect.value.split('|');
+      fx.value = x;
+      fy.value = y;
+    }
+    axisSelect.addEventListener('change', syncAxisFields);
+    syncAxisFields();
+  </script>
+</div>
+
+{% if has_cluster %}
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="panel h-100">
+      <div class="panel-title">Scatter Plot: {{ feature_x }} vs {{ feature_y }}</div>
+      <canvas id="scatterChart" height="280"></canvas>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="panel h-100">
+      <div class="panel-title">Ringkasan Model</div>
+      <div class="info-row"><span class="info-label">JUMLAH KLASTER (K)</span><span class="info-value">{{ meta.k_final }}</span></div>
+      <div class="info-row">
+        <span class="info-label">SILHOUETTE SCORE</span>
+        <span class="info-value">
+          {{ "%.4f"|format(meta.silhouette_final) if meta.silhouette_final else "-" }}
+          {% if sil_label and sil_label != "-" %}<span class="pill" style="background:#eef3ff;color:#2f6fed;">{{ sil_label }}</span>{% endif %}
+        </span>
+      </div>
+      {% if sil_desc %}<p class="text-muted small mb-2">{{ sil_desc }}</p>{% endif %}
+      <div class="info-row"><span class="info-label">TERAKHIR DIJALANKAN</span><span class="info-value">{{ meta.last_run_at }}</span></div>
+      {% if recommendation %}
+      <hr class="my-2">
+      <p class="small mb-1"><strong>Justifikasi pemilihan k={{ meta.k_final }}:</strong></p>
+      {% if meta.k_final == recommendation.recommended_k %}
+        <p class="small text-success mb-0"><i class="bi bi-check-circle-fill me-1"></i>Sesuai dengan rekomendasi otomatis (k={{ recommendation.recommended_k }}, didukung {{ recommendation.agreement_count }}/4 metrik evaluasi). Lihat detail narasi di halaman Validasi K.</p>
+      {% else %}
+        <p class="small text-warning mb-0"><i class="bi bi-exclamation-triangle-fill me-1"></i>Berbeda dari rekomendasi otomatis (k={{ recommendation.recommended_k }}). Pastikan Anda punya alasan bisnis/praktis untuk memilih k={{ meta.k_final }} — cek kembali halaman Validasi K untuk detail perbandingan metrik.</p>
+      {% endif %}
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="panel mt-3">
+  <div class="panel-title">Karakteristik Tiap Cluster</div>
+  <div class="table-responsive">
+    <table class="table table-app mb-0">
+      <thead>
+        <tr>
+          <th>Cluster</th><th>Jumlah</th><th>%</th><th>Rata Avg Pakai</th>
+          <th>Rata Avg Tagihan</th><th>Rata Total Tagihan</th><th>Rata Jml Periode</th><th>Insight Otomatis</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in summary %}
+        <tr>
+          <td><strong>Cluster {{ c.cluster_label|clabel }}</strong></td>
+          <td>{{ c.jumlah_pelanggan }}</td>
+          <td>{{ c.persentase }}%</td>
+          <td>{{ "%.2f"|format(c.rata_avg_pakai) }}</td>
+          <td>Rp {{ "{:,.0f}".format(c.rata_avg_tagihan) }}</td>
+          <td>Rp {{ "{:,.0f}".format(c.rata_total_tagihan) }}</td>
+          <td>{{ "%.1f"|format(c.rata_jumlah_periode) }}</td>
+          <td><span class="pill" style="background:#eef3ff;color:#2f6fed;">{{ c.insight_label }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="d-flex gap-2 mt-3">
+  <a href="{{ url_for('export_excel') }}" class="btn btn-outline-secondary"><i class="bi bi-file-earmark-excel-fill me-1"></i> Export Excel</a>
+  <a href="{{ url_for('export_pdf') }}" class="btn btn-outline-secondary"><i class="bi bi-file-earmark-pdf-fill me-1"></i> Export PDF</a>
+  <a href="{{ url_for('rekomendasi') }}" class="btn btn-primary-app ms-auto">Lihat Rekomendasi <i class="bi bi-arrow-right ms-1"></i></a>
+</div>
+
+{% if validation_metrics %}
+<div class="row g-3 mt-1">
+  <div class="col-lg-6">
+    <div class="panel h-100">
+      <div class="panel-title">
+        Grafik Elbow (SSE per k)
+        {% if best_k %}<span class="pill" style="background:#eafaf3;color:#1baf7a;">Silhouette terbaik: k={{ best_k }}</span>{% endif %}
+      </div>
+      <canvas id="elbowRecapChart" height="220"></canvas>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="panel h-100">
+      <div class="panel-title">Grafik Silhouette Score per k</div>
+      <canvas id="silhouetteRecapChart" height="220"></canvas>
+    </div>
+  </div>
+</div>
+<p class="text-muted small mt-2">Titik besar berwarna merah = k yang sedang Anda pakai sekarang (k={{ meta.k_final if meta else '-' }}). Grafik ini rekap dari tahap Validasi Jumlah K, ditampilkan lagi di sini supaya Anda tidak perlu pindah halaman.</p>
+{% endif %}
+
+<!-- ================================================================= -->
+<!-- FITUR 1 & 2 (Tahap 2): Detail Pelanggan per Cluster + Filter/Cari  -->
+<!-- ================================================================= -->
+<div id="detail-pelanggan-cluster" class="panel mt-3">
+  <div class="panel-title mb-3">Detail Pelanggan per Cluster</div>
+  <p class="text-muted small">Tabel ini menampilkan pelanggan hasil K-Means beserta identitasnya (No. Sambungan, Nama, Alamat, Golongan) sehingga petugas dapat langsung mengetahui SIAPA pelanggan pada tiap cluster, bukan sekadar jumlahnya.</p>
+
+  <form method="get" action="{{ url_for('hasil_cluster') }}#detail-pelanggan-cluster" class="row g-2 mb-3">
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold mb-1">Cluster</label>
+      <select name="cluster" class="form-select form-select-sm">
+        <option value="all" {{ 'selected' if table_filters.cluster in (None,'','all') }}>Semua Cluster</option>
+        {% for c in filter_options.clusters %}
+        <option value="{{ c }}" {{ 'selected' if table_filters.cluster|string == c|string }}>Cluster {{ c|clabel }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold mb-1">Gol</label>
+      <select name="gol" class="form-select form-select-sm">
+        <option value="all" {{ 'selected' if table_filters.gol in (None,'','all') }}>Semua Gol</option>
+        {% for g in filter_options.gols %}
+        <option value="{{ g }}" {{ 'selected' if table_filters.gol == g }}>{{ g }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold mb-1">Nama Golongan</label>
+      <select name="nama_golongan" class="form-select form-select-sm">
+        <option value="all" {{ 'selected' if table_filters.nama_golongan in (None,'','all') }}>Semua Nama Golongan</option>
+        {% for ng in filter_options.golongans %}
+        <option value="{{ ng }}" {{ 'selected' if table_filters.nama_golongan == ng }}>{{ ng }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold mb-1">Nama</label>
+      <input type="text" name="nama" value="{{ table_filters.nama }}" class="form-control form-control-sm" placeholder="Cari nama...">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold mb-1">No Samb</label>
+      <input type="text" name="nosamb" value="{{ table_filters.nosamb }}" class="form-control form-control-sm" placeholder="Cari no. samb...">
+    </div>
+    <div class="col-md-1 d-flex align-items-end">
+      <button type="submit" class="btn btn-primary-app btn-sm w-100"><i class="bi bi-search"></i></button>
+    </div>
+    <div class="col-12">
+      <label class="form-label small fw-semibold mb-1">Pencarian Umum (nama / no. samb / alamat)</label>
+      <div class="input-group input-group-sm" style="max-width:420px;">
+        <input type="text" name="q" value="{{ table_filters.q }}" class="form-control" placeholder="Ketik untuk mencari...">
+        <button type="submit" class="btn btn-outline-secondary"><i class="bi bi-search"></i> Cari</button>
+        <a href="{{ url_for('hasil_cluster') }}#detail-pelanggan-cluster" class="btn btn-outline-secondary">Reset</a>
+      </div>
+    </div>
+  </form>
+
+  {% if pelanggan_table.rows %}
+  {% set qs = {'cluster': table_filters.cluster, 'gol': table_filters.gol, 'nama_golongan': table_filters.nama_golongan, 'nama': table_filters.nama, 'nosamb': table_filters.nosamb, 'q': table_filters.q} %}
+  <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+    <div class="text-muted small">Menampilkan {{ pelanggan_table.rows|length }} dari {{ pelanggan_table.total }} pelanggan sesuai filter.</div>
+    <div class="d-flex gap-2">
+      <a href="{{ url_for('export_excel', **qs) }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-file-earmark-excel-fill me-1"></i> Export Excel (sesuai filter)</a>
+      <a href="{{ url_for('export_pdf', **qs) }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-file-earmark-pdf-fill me-1"></i> Export PDF (sesuai filter)</a>
+    </div>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-app table-sm mb-0">
+      <thead>
+        <tr>
+          {% for col, label in [('nosamb','No Samb'), ('nama','Nama'), ('alamat','Alamat'), ('gol','Gol'), ('nama_golongan','Nama Golongan'), ('avg_pakai','Avg Pemakaian'), ('avg_tagihan','Avg Tagihan'), ('total_tagihan','Total Tagihan'), ('jumlah_periode','Jml Periode'), ('cluster_label','Cluster')] %}
+          <th>
+            <a class="text-decoration-none text-dark" href="{{ url_for('hasil_cluster', sort=col, dir=('desc' if table_sort==col and table_dir=='asc' else 'asc'), **qs) }}#detail-pelanggan-cluster">
+              {{ label }}
+              {% if table_sort == col %}<i class="bi {{ 'bi-caret-up-fill' if table_dir=='asc' else 'bi-caret-down-fill' }}"></i>{% endif %}
+            </a>
+          </th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in pelanggan_table.rows %}
+        <tr>
+          <td><a href="{{ url_for('detail_pelanggan', nosamb=r.nosamb) }}">{{ r.nosamb }}</a></td>
+          <td>{{ r.nama }}</td>
+          <td>{{ r.alamat or '-' }}</td>
+          <td>{{ r.gol or '-' }}</td>
+          <td>{{ r.nama_golongan or '-' }}</td>
+          <td>{{ "%.2f"|format(r.avg_pakai) }}</td>
+          <td>Rp {{ "{:,.0f}".format(r.avg_tagihan) }}</td>
+          <td>Rp {{ "{:,.0f}".format(r.total_tagihan) }}</td>
+          <td>{{ r.jumlah_periode|int }}</td>
+          <td><span class="pill" style="background:#eef3ff;color:#2f6fed;">Cluster {{ r.cluster_label|clabel }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if pelanggan_table.total_pages > 1 %}
+  <nav class="mt-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div class="text-muted small">Halaman {{ pelanggan_table.page }} dari {{ pelanggan_table.total_pages }}</div>
+    <ul class="pagination pagination-sm mb-0 flex-wrap" style="max-width:100%;">
+      <li class="page-item {{ 'disabled' if pelanggan_table.page == 1 }}">
+        <a class="page-link" href="{{ url_for('hasil_cluster', page=pelanggan_table.page-1, sort=table_sort, dir=table_dir, **qs) }}#detail-pelanggan-cluster">&laquo;</a>
+      </li>
+      {% for p in range([1, pelanggan_table.page-2]|max, [pelanggan_table.total_pages, pelanggan_table.page+2]|min + 1) %}
+      <li class="page-item {{ 'active' if p == pelanggan_table.page }}">
+        <a class="page-link" href="{{ url_for('hasil_cluster', page=p, sort=table_sort, dir=table_dir, **qs) }}#detail-pelanggan-cluster">{{ p }}</a>
+      </li>
+      {% endfor %}
+      <li class="page-item {{ 'disabled' if pelanggan_table.page == pelanggan_table.total_pages }}">
+        <a class="page-link" href="{{ url_for('hasil_cluster', page=pelanggan_table.page+1, sort=table_sort, dir=table_dir, **qs) }}#detail-pelanggan-cluster">&raquo;</a>
+      </li>
+    </ul>
+  </nav>
+  {% endif %}
+  {% else %}
+  <div class="text-center text-muted py-4">
+    <i class="bi bi-people fs-2 d-block mb-2"></i>
+    Tidak ada pelanggan yang cocok dengan filter/pencarian ini.
+  </div>
+  {% endif %}
+</div>
+
+{% else %}
+<div class="panel text-center text-muted py-5">
+  <i class="bi bi-diagram-3 fs-1 d-block mb-2"></i>
+  Belum ada hasil clustering. Atur k &amp; fitur di atas, lalu klik "Jalankan Clustering".
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+{% if has_cluster %}
+<script>
+const palette = ['#e0473c', '#2f6fed', '#17b7a6', '#f0862c', '#8e5ce8', '#27ae60', '#d81b60', '#546e7a'];
+const series = {{ scatter_data.series | tojson }};
+const datasets = series.map((s, i) => ({
+  label: s.label,
+  data: s.points,
+  backgroundColor: palette[i % palette.length],
+  pointRadius: 4,
+}));
+
+new Chart(document.getElementById('scatterChart'), {
+  type: 'scatter',
+  data: { datasets },
+  options: {
+    scales: {
+      x: { title: { display: true, text: '{{ feature_x }}' } },
+      y: { title: { display: true, text: '{{ feature_y }}' } }
+    },
+    plugins: { legend: { position: 'bottom' } }
+  }
+});
+</script>
+{% endif %}
+
+{% if has_cluster and validation_metrics %}
+<script>
+const vmKs = {{ validation_metrics | map(attribute='k') | list | tojson }};
+const vmSse = {{ validation_metrics | map(attribute='sse') | list | tojson }};
+const vmSil = {{ validation_metrics | map(attribute='silhouette_score') | list | tojson }};
+const currentK = {{ (meta.k_final if meta else 0) | tojson }};
+
+function pointStyleFor(ks) {
+  return {
+    radius: ks.map(k => k === currentK ? 8 : 3),
+    backgroundColor: ks.map(k => k === currentK ? '#e0473c' : undefined),
+  };
+}
+
+const elbowStyle = pointStyleFor(vmKs);
+new Chart(document.getElementById('elbowRecapChart'), {
+  type: 'line',
+  data: {
+    labels: vmKs,
+    datasets: [{
+      label: 'SSE',
+      data: vmSse,
+      borderColor: '#2f6fed',
+      backgroundColor: 'rgba(47,111,237,0.12)',
+      tension: 0.25,
+      fill: true,
+      pointRadius: elbowStyle.radius,
+      pointBackgroundColor: elbowStyle.backgroundColor,
+    }]
+  },
+  options: { plugins: { legend: { display: false } }, scales: { x: { title: { display: true, text: 'k' } }, y: { title: { display: true, text: 'SSE' } } } }
+});
+
+const silStyle = pointStyleFor(vmKs);
+new Chart(document.getElementById('silhouetteRecapChart'), {
+  type: 'line',
+  data: {
+    labels: vmKs,
+    datasets: [{
+      label: 'Silhouette Score',
+      data: vmSil,
+      borderColor: '#17b7a6',
+      backgroundColor: 'rgba(23,183,166,0.12)',
+      tension: 0.25,
+      fill: true,
+      pointRadius: silStyle.radius,
+      pointBackgroundColor: silStyle.backgroundColor,
+      spanGaps: true,
+    }]
+  },
+  options: { plugins: { legend: { display: false } }, scales: { x: { title: { display: true, text: 'k' } }, y: { title: { display: true, text: 'Silhouette Score' } } } }
+});
+</script>
+{% endif %}
+{% endblock %}

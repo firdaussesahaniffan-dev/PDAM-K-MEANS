@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}EDA - PDAM Baqa{% endblock %}
+
+{% block content %}
+<div class="page-title">Exploratory Data Analysis (EDA)</div>
+<div class="page-subtitle">Statistik deskriptif & distribusi data pelanggan sebelum normalisasi -- {{ n_raw }} pelanggan ({{ n_outlier }} ditandai outlier)</div>
+
+{% if not has_raw %}
+<div class="panel text-center py-5">
+  <i class="bi bi-file-earmark-x fs-1 text-muted mb-2"></i>
+  <p class="text-muted mb-0">Belum ada data. Silakan upload data pelanggan terlebih dahulu.</p>
+  <a href="{{ url_for('upload') }}" class="btn btn-primary-app mt-3">Upload Data</a>
+</div>
+{% else %}
+
+<div class="panel mb-3">
+  <div class="panel-title mb-3">Statistik Deskriptif</div>
+  <div class="table-responsive">
+    <table class="table-app w-100">
+      <thead>
+        <tr>
+          <th>Fitur</th>
+          <th class="text-end">Mean</th>
+          <th class="text-end">Median</th>
+          <th class="text-end">Minimum</th>
+          <th class="text-end">Maximum</th>
+          <th class="text-end">Std. Deviasi</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for key, s in stats.items() %}
+        <tr>
+          <td>{{ s.label }}</td>
+          <td class="text-end">{{ "{:,.2f}".format(s.mean) }}</td>
+          <td class="text-end">{{ "{:,.2f}".format(s.median) }}</td>
+          <td class="text-end">{{ "{:,.2f}".format(s.min) }}</td>
+          <td class="text-end">{{ "{:,.2f}".format(s.max) }}</td>
+          <td class="text-end">{{ "{:,.2f}".format(s.std) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="text-muted small mt-2 mb-0">
+    <i class="bi bi-info-circle me-1"></i>Nilai Maximum pada Average Tagihan/Total Tagihan dipengaruhi 1 pelanggan outlier ekstrem yang dikecualikan dari perhitungan clustering (lihat halaman Validasi K).
+  </p>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-6">
+    <div class="panel">
+      <div class="panel-title mb-2">Histogram Average Pemakaian (m3)</div>
+      <canvas id="histPakai" height="220"></canvas>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="panel">
+      <div class="panel-title mb-2">Histogram Average Tagihan (Rp)</div>
+      <canvas id="histTagihan" height="220"></canvas>
+    </div>
+  </div>
+</div>
+
+{% if gol_dist %}
+<div class="panel">
+  <div class="panel-title mb-2">Distribusi Golongan Pelanggan</div>
+  <canvas id="golChart" height="140"></canvas>
+</div>
+{% endif %}
+
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+{% if has_raw %}
+<script>
+new Chart(document.getElementById('histPakai'), {
+  type: 'bar',
+  data: {
+    labels: {{ hist.avg_pakai.labels | tojson }},
+    datasets: [{ label: 'Jumlah Pelanggan', data: {{ hist.avg_pakai['values'] | tojson }}, backgroundColor: '#2f6fed' }]
+  },
+  options: { plugins: { legend: { display: false } }, scales: { x: { ticks: { maxRotation: 60, minRotation: 45 } } } }
+});
+new Chart(document.getElementById('histTagihan'), {
+  type: 'bar',
+  data: {
+    labels: {{ hist.avg_tagihan.labels | tojson }},
+    datasets: [{ label: 'Jumlah Pelanggan', data: {{ hist.avg_tagihan['values'] | tojson }}, backgroundColor: '#17b7a6' }]
+  },
+  options: { plugins: { legend: { display: false } }, scales: { x: { ticks: { maxRotation: 60, minRotation: 45 } } } }
+});
+{% if gol_dist %}
+new Chart(document.getElementById('golChart'), {
+  type: 'bar',
+  data: {
+    labels: {{ gol_dist.keys() | list | tojson }},
+    datasets: [{ label: 'Jumlah Pelanggan', data: {{ gol_dist.values() | list | tojson }}, backgroundColor: '#f0862c' }]
+  },
+  options: { indexAxis: 'y', plugins: { legend: { display: false } } }
+});
+{% endif %}
+</script>
+{% endif %}
+{% endblock %}

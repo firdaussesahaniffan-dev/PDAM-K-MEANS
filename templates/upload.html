@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Upload Data - PDAM Baqa{% endblock %}
+
+{% block content %}
+<div class="page-title">Upload Data</div>
+<div class="page-subtitle">Unggah data mentah pelanggan (belum dinormalisasi, belum ada label cluster)</div>
+
+<div class="step-indicator">
+  <div class="step-pill current"><i class="bi bi-1-circle-fill"></i> Upload Data</div>
+  <span class="step-arrow"><i class="bi bi-chevron-right"></i></span>
+  <div class="step-pill"><i class="bi bi-2-circle"></i> Normalisasi</div>
+  <span class="step-arrow"><i class="bi bi-chevron-right"></i></span>
+  <div class="step-pill"><i class="bi bi-3-circle"></i> Validasi K</div>
+  <span class="step-arrow"><i class="bi bi-chevron-right"></i></span>
+  <div class="step-pill"><i class="bi bi-4-circle"></i> Clustering</div>
+  <span class="step-arrow"><i class="bi bi-chevron-right"></i></span>
+  <div class="step-pill"><i class="bi bi-5-circle"></i> Hasil & Insight</div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="panel">
+      <div class="panel-title">Form Upload File</div>
+      <form method="post" enctype="multipart/form-data">
+        <div class="upload-dropzone mb-3">
+          <i class="bi bi-cloud-arrow-up fs-1 text-primary"></i>
+          <p class="mt-2 mb-1 fw-semibold">Pilih file CSV atau Excel (.csv, .xlsx, .xls)</p>
+          <p class="text-muted small mb-3">Kolom wajib: Nosamb, Nama, Avg_Pakai, Avg_Tagihan, Total_Tagihan, Jumlah_Periode</p>
+          <input class="form-control" type="file" name="file" accept=".csv,.xlsx,.xls" required>
+        </div>
+        <button type="submit" class="btn btn-primary-app w-100">
+          <i class="bi bi-upload me-1"></i> Upload &amp; Simpan ke Database
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="panel h-100">
+      <div class="panel-title">Catatan Penting</div>
+      <ul class="small text-muted ps-3">
+        <li class="mb-2">Data yang diupload harus <strong>data mentah</strong> (belum dinormalisasi, belum ada label cluster) — setara sheet <code>DATA_CLUSTER</code> di Excel Anda.</li>
+        <li class="mb-2">Mengunggah file baru akan <strong>mengganti dataset aktif</strong>: seluruh hasil normalisasi, validasi k, dan clustering sebelumnya akan direset otomatis.</li>
+        <li class="mb-2">Baris dengan nilai kosong pada kolom fitur numerik akan dilewati otomatis.</li>
+        <li>Setelah upload berhasil, Anda akan diarahkan ke tahap <strong>Normalisasi</strong>.</li>
+      </ul>
+      {% if pipeline_status.has_raw %}
+      <div class="alert alert-info small mt-2 mb-0">
+        <i class="bi bi-info-circle me-1"></i> Saat ini ada <strong>{{ pipeline_status.n_raw }}</strong> baris data aktif di database.
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

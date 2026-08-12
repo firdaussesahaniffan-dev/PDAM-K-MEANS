@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% block title %}Analisis Golongan - PDAM Baqa{% endblock %}
+
+{% block content %}
+<div class="page-title">Analisis Distribusi Golongan per Cluster</div>
+<div class="page-subtitle">Golongan pelanggan resmi TIDAK dipakai sebagai variabel clustering -- tabel ini dibuat setelah proses clustering selesai, semata untuk memperkaya interpretasi hasil.</div>
+
+{% if not has_cluster %}
+<div class="panel text-center py-5">
+  <i class="bi bi-diagram-3 fs-1 text-muted mb-2"></i>
+  <p class="text-muted mb-0">Jalankan K-Means Clustering terlebih dahulu untuk melihat analisis golongan.</p>
+  <a href="{{ url_for('validasi_k') }}" class="btn btn-primary-app mt-3">Ke Validasi K</a>
+</div>
+{% elif data is none %}
+<div class="panel text-center py-5">
+  <i class="bi bi-tags fs-1 text-muted mb-2"></i>
+  <p class="text-muted mb-0">Data pelanggan tidak memiliki kolom Golongan (Gol), sehingga analisis ini tidak bisa ditampilkan. Upload ulang data dengan kolom "Gol" untuk mengaktifkan halaman ini.</p>
+</div>
+{% else %}
+
+<div class="panel mb-3">
+  <div class="panel-title mb-3">Tabel Silang Cluster &times; Golongan</div>
+  <div class="table-responsive">
+    <table class="table-app w-100">
+      <thead>
+        <tr>
+          <th>Cluster</th>
+          {% for kode in data.kolom_golongan %}
+          <th class="text-end" title="{{ data.nama_map.get(kode, kode) }}">{{ kode }}</th>
+          {% endfor %}
+          <th class="text-end">Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in data.rows %}
+        <tr>
+          <td><strong>Cluster {{ row.cluster|clabel }}</strong></td>
+          {% for kode in data.kolom_golongan %}
+          <td class="text-end">{{ row.counts.get(kode, 0) }}</td>
+          {% endfor %}
+          <td class="text-end"><strong>{{ row.total }}</strong></td>
+        </tr>
+        {% endfor %}
+        <tr style="background:#f8f9fb;">
+          <td><strong>Total</strong></td>
+          {% for kode in data.kolom_golongan %}
+          <td class="text-end"><strong>{{ data.total_per_golongan.get(kode, 0) }}</strong></td>
+          {% endfor %}
+          <td class="text-end"><strong>{{ data.grand_total }}</strong></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  {% for row in data.rows %}
+  <div class="col-md-4">
+    <div class="panel h-100">
+      <div class="panel-title mb-1">Cluster {{ row.cluster|clabel }}</div>
+      <div class="text-muted small mb-2">{{ row.total }} pelanggan</div>
+      <div class="d-flex align-items-center gap-2 mb-1">
+        <span class="pill" style="background:#eafaf3;color:#1baf7a;">Golongan Dominan</span>
+      </div>
+      <div class="fs-5 fw-semibold">{{ row.dominan.kode }} &mdash; {{ row.dominan.nama }}</div>
+      <div class="text-muted small">{{ row.dominan.jumlah }} pelanggan ({{ row.dominan.persen }}% dari cluster ini)</div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="panel mb-3">
+  <div class="panel-title mb-2">Grafik Distribusi Golongan per Cluster</div>
+  <canvas id="golCrossChart" height="100"></canvas>
+</div>
+
+<!-- FITUR 4 (Tahap 2): tabel eksplisit Cluster | Gol | Nama Golongan | Jumlah Pelanggan -->
+<div class="panel mb-3">
+  <div class="panel-title mb-3">Tabel Cluster &times; Golongan (Format Rinci)</div>
+  <div class="table-responsive">
+    <table class="table table-app w-100">
+      <thead>
+        <tr><th>Cluster</th><th>Gol</th><th>Nama Golongan</th><th class="text-end">Jumlah Pelanggan</th></tr>
+      </thead>
+      <tbody>
+        {% for row in data.flat_rows %}
+        <tr>
+          <td>Cluster {{ row.cluster|clabel }}</td>
+          <td>{{ row.gol }}</td>
+          <td>{{ row.nama_golongan }}</td>
+          <td class="text-end">{{ row.jumlah }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- FITUR 4 (Tahap 2): kesimpulan golongan dominan per cluster, berdasarkan data (bukan asumsi) -->
+<div class="panel mb-3">
+  <div class="panel-title mb-3">Kesimpulan Golongan Dominan per Cluster</div>
+  <ul class="mb-0">
+    {% for row in data.rows %}
+    <li class="mb-2">
+      Pada <strong>Cluster {{ row.cluster|clabel }}</strong> ({{ row.total }} pelanggan), golongan yang paling dominan berdasarkan hasil data adalah
+      <strong>{{ row.dominan.kode }} ({{ row.dominan.nama }})</strong> dengan {{ row.dominan.jumlah }} dari {{ row.total }} pelanggan
+      ({{ row.dominan.persen }}% dari cluster ini).
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="text-muted small mt-2 mb-0">Kesimpulan di atas murni berdasarkan hasil penghitungan jumlah golongan resmi pada tiap cluster hasil K-Means, tanpa menyimpulkan jenis pelanggan (rumah tangga/industri/niaga, dsb.) di luar data yang tersedia.</p>
+</div>
+
+<div class="panel">
+  <div class="panel-title mb-3">Referensi Golongan Pelanggan PDAM</div>
+  <div class="table-responsive">
+    <table class="table-app w-100">
+      <thead><tr><th>Kode</th><th>Nama Golongan</th><th>Keterangan</th></tr></thead>
+      <tbody>
+        {% for g in referensi %}
+        <tr><td><strong>{{ g.kode }}</strong></td><td>{{ g.nama }}</td><td class="text-muted small">{{ g.keterangan }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+{% if data %}
+<script>
+const kolom = {{ data.kolom_golongan | tojson }};
+const rows = {{ data.rows | tojson }};
+const colors = ['#2f6fed','#17b7a6','#f0862c','#e0473c','#8e44ad','#16a085','#c0392b','#2980b9','#27ae60','#d35400','#7f8c8d'];
+new Chart(document.getElementById('golCrossChart'), {
+  type: 'bar',
+  data: {
+    labels: rows.map(r => 'Cluster ' + (r.cluster + 1)),
+    datasets: kolom.map((k, i) => ({
+      label: k,
+      data: rows.map(r => r.counts[k] || 0),
+      backgroundColor: colors[i % colors.length]
+    }))
+  },
+  options: { plugins: { legend: { position: 'bottom' } }, scales: { x: { stacked: true }, y: { stacked: true } } }
+});
+</script>
+{% endif %}
+{% endblock %}

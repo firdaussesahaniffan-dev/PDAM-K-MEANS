@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Detail Pelanggan - PDAM Baqa{% endblock %}
+
+{% block content %}
+<a href="{{ url_for('data_pelanggan') }}" class="text-decoration-none small mb-2 d-inline-block"><i class="bi bi-arrow-left me-1"></i>Kembali ke Data Pelanggan</a>
+<div class="page-title">{{ pelanggan.nama }}</div>
+<div class="page-subtitle">No. Sambungan: {{ pelanggan.nosamb }}{% if pelanggan.is_outlier %} &middot; <span class="pill" style="background:#fde8e8;color:#e0473c;">Outlier - dikecualikan dari clustering</span>{% endif %}</div>
+
+<div class="row g-3">
+  <div class="col-md-6">
+    <div class="panel h-100">
+      <div class="panel-title mb-3">Informasi Pelanggan</div>
+      <div class="info-row"><span class="info-label">No. Sambungan</span><span class="info-value">{{ pelanggan.nosamb }}</span></div>
+      <div class="info-row"><span class="info-label">Nama</span><span class="info-value">{{ pelanggan.nama }}</span></div>
+      <div class="info-row"><span class="info-label">Alamat</span><span class="info-value">{{ pelanggan.alamat or '-' }}</span></div>
+      <div class="info-row"><span class="info-label">Golongan</span><span class="info-value">{{ pelanggan.gol or '-' }}{% if pelanggan.nama_golongan %} ({{ pelanggan.nama_golongan }}){% endif %}</span></div>
+      {% if golongan_ref %}
+      <div class="info-row"><span class="info-label">Keterangan Golongan</span><span class="info-value text-muted small">{{ golongan_ref.keterangan }}</span></div>
+      {% endif %}
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="panel h-100">
+      <div class="panel-title mb-3">Pola Pemakaian &amp; Tagihan</div>
+      <div class="info-row"><span class="info-label">Average Pemakaian</span><span class="info-value">{{ "{:,.2f}".format(pelanggan.avg_pakai) }} m3</span></div>
+      <div class="info-row"><span class="info-label">Average Tagihan</span><span class="info-value">Rp {{ "{:,.0f}".format(pelanggan.avg_tagihan) }}</span></div>
+      <div class="info-row"><span class="info-label">Total Tagihan</span><span class="info-value">Rp {{ "{:,.0f}".format(pelanggan.total_tagihan) }}</span></div>
+      <div class="info-row"><span class="info-label">Jumlah Periode</span><span class="info-value">{{ pelanggan.jumlah_periode | int }}</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="panel mt-3">
+  <div class="panel-title mb-3">Hasil Cluster</div>
+  {% if pelanggan.is_outlier %}
+  <p class="text-muted mb-0">Pelanggan ini dikecualikan dari perhitungan K-Means karena teridentifikasi sebagai outlier ekstrem (nilai tagihan jauh di luar sebaran normal pelanggan lain), sehingga tidak memiliki label cluster.</p>
+  {% elif cluster_info %}
+  <div class="info-row"><span class="info-label">Cluster</span><span class="info-value">Cluster {{ cluster_info.cluster_label|clabel }}</span></div>
+  <div class="info-row"><span class="info-label">Karakteristik</span><span class="info-value">{{ cluster_info.insight_label or '-' }}</span></div>
+
+  {% if distance_analysis %}
+  <hr class="my-3">
+  <div class="panel-title mb-2" style="font-size:0.95rem;">Penjelasan Penempatan Cluster (berdasarkan hasil perhitungan)</div>
+  <p class="small mb-3">
+    Pelanggan ini berada pada <strong>Cluster {{ distance_analysis.assigned_cluster|clabel }}</strong> karena, berdasarkan hasil proses K-Means, memiliki jarak Euclidean
+    <strong>{{ "%.4f"|format(distance_analysis.assigned_distance) }}</strong> terhadap centroid Cluster {{ distance_analysis.assigned_cluster|clabel }}
+    {% if distance_analysis.matches %}
+      — jarak ini merupakan jarak PALING DEKAT dibandingkan jarak ke centroid cluster lain (lihat tabel di bawah), sehingga penempatan cluster ini konsisten dengan hasil perhitungan K-Means.
+    {% else %}
+      — namun jarak terdekat aktualnya adalah <strong>{{ "%.4f"|format(distance_analysis.nearest_distance) }}</strong> ke centroid Cluster {{ distance_analysis.nearest_cluster|clabel }}. Selisih kecil seperti ini dapat terjadi bila proses clustering final dijalankan ulang dengan k atau data yang berbeda dari saat pelanggan ini terakhir di-assign.
+    {% endif %}
+  </p>
+  <div class="table-responsive">
+    <table class="table table-app table-sm mb-0">
+      <thead>
+        <tr><th>Cluster</th><th>Insight</th><th class="text-end">Jarak Euclidean ke Centroid</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for d in distance_analysis.distances %}
+        <tr {% if d.cluster_label == distance_analysis.assigned_cluster %}style="background:#eefaf3;"{% endif %}>
+          <td>Cluster {{ d.cluster_label|clabel }}</td>
+          <td>{{ d.insight_label or '-' }}</td>
+          <td class="text-end">{{ "%.4f"|format(d.distance) }}</td>
+          <td>
+            {% if d.cluster_label == distance_analysis.assigned_cluster %}<span class="pill" style="background:#eafaf3;color:#1baf7a;">Cluster pelanggan ini</span>{% endif %}
+            {% if d.cluster_label == distance_analysis.nearest_cluster %}<span class="pill" style="background:#eef3ff;color:#2f6fed;">Terdekat</span>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="text-muted small mt-2 mb-0">Jarak dihitung pada ruang fitur ternormalisasi (Min-Max) yang sama persis dengan yang dipakai pada proses K-Means final, sehingga angka ini murni hasil perhitungan, bukan asumsi.</p>
+  {% endif %}
+  {% else %}
+  <p class="text-muted mb-0">Belum ada hasil clustering. Jalankan K-Means Clustering terlebih dahulu.</p>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% block title %}Dashboard - PDAM Baqa{% endblock %}
+
+{% block content %}
+<div class="page-title">Dashboard</div>
+<div class="page-subtitle">Ringkasan data dan analisis pelanggan PDAM (live dari database)</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="stat-card bg-blue">
+      <div class="bg-decor"></div>
+      <div class="stat-icon"><i class="bi bi-people-fill"></i></div>
+      <div class="stat-value">{{ "{:,}".format(n_pelanggan_unik) }}</div>
+      <div class="stat-label">Total Pelanggan Unik</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card bg-teal">
+      <div class="bg-decor"></div>
+      <div class="stat-icon"><i class="bi bi-database-fill"></i></div>
+      <div class="stat-value">{{ "{:,}".format(n_record) }}</div>
+      <div class="stat-label">Total Record Data</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card bg-green">
+      <div class="bg-decor"></div>
+      <div class="stat-icon"><i class="bi bi-check-circle-fill"></i></div>
+      <div class="stat-value">{{ "{:,}".format(n_clustered) }}</div>
+      <div class="stat-label">Data Sudah Dicluster</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card bg-orange">
+      <div class="bg-decor"></div>
+      <div class="stat-icon"><i class="bi bi-cash-coin"></i></div>
+      <div class="stat-value">Rp {{ "{:,.0f}".format(total_tagihan) }}</div>
+      <div class="stat-label">Total Tagihan</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="panel h-100">
+      <div class="panel-title">Distribusi Klaster Pelanggan</div>
+      {% if cluster_chart_data.counts %}
+        <div style="position:relative; max-width:320px; height:300px; margin:0 auto;">
+          <canvas id="clusterDonut"></canvas>
+        </div>
+      {% else %}
+        <div class="text-center text-muted py-5">
+          <i class="bi bi-diagram-3 fs-1 d-block mb-2"></i>
+          Belum ada hasil clustering.<br>
+          <a href="{{ url_for('upload') }}" class="btn btn-primary-app mt-3">Mulai Upload Data</a>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="panel h-100">
+      <div class="panel-title"><i class="bi bi-info-circle-fill text-primary me-1"></i> Informasi Analisis Terakhir</div>
+
+      {% if meta %}
+        <div class="info-row">
+          <span class="info-label">TANGGAL ANALISIS</span>
+          <span class="info-value">{{ meta.last_run_at }}</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">JUMLAH KLASTER (K)</span>
+          <span class="info-value">{{ meta.k_final }} Klaster</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">SILHOUETTE SCORE</span>
+          <span class="info-value">
+            {{ "%.4f"|format(meta.silhouette_final) if meta.silhouette_final else "-" }}
+            {% if meta.silhouette_final %}
+              {% if meta.silhouette_final >= 0.5 %}
+                <span class="pill badge-baik">Baik</span>
+              {% elif meta.silhouette_final >= 0.25 %}
+                <span class="pill badge-cukup">Cukup</span>
+              {% else %}
+                <span class="pill badge-kurang">Kurang</span>
+              {% endif %}
+            {% endif %}
+          </span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">FITUR DIGUNAKAN</span>
+          <span class="info-value">{{ meta.feature_x }}, {{ meta.feature_y }}</span>
+        </div>
+
+        <a href="{{ url_for('hasil_cluster') }}" class="btn btn-primary-app w-100 mt-3">
+          <i class="bi bi-arrow-repeat me-1"></i> Lihat / Jalankan Ulang Analisis
+        </a>
+      {% else %}
+        <p class="text-muted">Belum ada analisis yang dijalankan. Unggah data pelanggan lalu ikuti alur: Normalisasi &rarr; Validasi K &rarr; Clustering.</p>
+        <a href="{{ url_for('upload') }}" class="btn btn-primary-app w-100"><i class="bi bi-upload me-1"></i> Upload Data</a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% if cluster_summary %}
+<div class="panel mt-3">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+    <div class="panel-title mb-0">Ringkasan Karakteristik Cluster</div>
+    <a href="{{ url_for('hasil_cluster') }}#detail-pelanggan-cluster" class="btn btn-primary-app btn-sm">
+      <i class="bi bi-table me-1"></i> Lihat Detail Cluster
+    </a>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-app mb-0">
+      <thead>
+        <tr>
+          <th>Cluster</th>
+          <th>Jumlah Pelanggan</th>
+          <th>Persentase</th>
+          <th>Rata-rata Pakai</th>
+          <th>Rata-rata Tagihan</th>
+          <th>Insight</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in cluster_summary %}
+        <tr>
+          <td><strong>Cluster {{ c.cluster_label|clabel }}</strong></td>
+          <td>{{ c.jumlah_pelanggan }}</td>
+          <td>{{ c.persentase }}%</td>
+          <td>{{ "%.2f"|format(c.rata_avg_pakai) }}</td>
+          <td>Rp {{ "{:,.0f}".format(c.rata_avg_tagihan) }}</td>
+          <td>{{ c.insight_label }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block extra_scripts %}
+{% if cluster_chart_data.counts %}
+<script>
+const ctx = document.getElementById('clusterDonut');
+new Chart(ctx, {
+  type: 'doughnut',
+  data: {
+    labels: {{ cluster_chart_data.labels | tojson }},
+    datasets: [{
+      data: {{ cluster_chart_data.counts | tojson }},
+      backgroundColor: ['#e0473c', '#f0862c', '#2f6fed', '#17b7a6', '#8e5ce8', '#27ae60'],
+      borderWidth: 0,
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    cutout: '62%',
+    plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } }
+  }
+});
+</script>
+{% endif %}
+{% endblock %}

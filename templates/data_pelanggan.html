@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Data Pelanggan - PDAM Baqa{% endblock %}
+
+{% block content %}
+<div class="page-title">Data Pelanggan</div>
+<div class="page-subtitle">Data mentah pelanggan yang tersimpan di database (raw_data) — total {{ total }} baris</div>
+
+<div class="panel mb-3">
+  <form method="get" class="row g-2">
+    <div class="col-md-6">
+      <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Cari nama atau no. sambungan...">
+    </div>
+    <div class="col-md-2">
+      <button class="btn btn-primary-app w-100" type="submit"><i class="bi bi-search"></i> Cari</button>
+    </div>
+  </form>
+</div>
+
+<div class="panel">
+  {% if rows %}
+  <div class="table-responsive">
+    <table class="table table-app mb-0">
+      <thead>
+        <tr>
+          <th>No. Sambungan</th><th>Nama</th><th>Gol</th><th>Avg Pakai</th><th>Avg Tagihan</th>
+          <th>Total Tagihan</th><th>Jml Periode</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td><a href="{{ url_for('detail_pelanggan', nosamb=r.nosamb) }}">{{ r.nosamb }}</a></td>
+          <td>{{ r.nama }}</td>
+          <td>{{ r.gol or '-' }}</td>
+          <td>{{ "%.2f"|format(r.avg_pakai) }}</td>
+          <td>Rp {{ "{:,.0f}".format(r.avg_tagihan) }}</td>
+          <td>Rp {{ "{:,.0f}".format(r.total_tagihan) }}</td>
+          <td>{{ r.jumlah_periode }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <nav class="mt-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div class="text-muted small">Halaman {{ page }} dari {{ total_pages }}</div>
+    <ul class="pagination pagination-sm mb-0 flex-wrap" style="max-width:100%;">
+      <li class="page-item {{ 'disabled' if page == 1 }}">
+        <a class="page-link" href="{{ url_for('data_pelanggan', page=page-1, q=q) if page > 1 else '#' }}">&laquo;</a>
+      </li>
+
+      {% if page > 3 %}
+        <li class="page-item"><a class="page-link" href="{{ url_for('data_pelanggan', page=1, q=q) }}">1</a></li>
+        {% if page > 4 %}<li class="page-item disabled"><span class="page-link">…</span></li>{% endif %}
+      {% endif %}
+
+      {% for p in range([1, page-2]|max, [total_pages, page+2]|min + 1) %}
+      <li class="page-item {{ 'active' if p == page }}">
+        <a class="page-link" href="{{ url_for('data_pelanggan', page=p, q=q) }}">{{ p }}</a>
+      </li>
+      {% endfor %}
+
+      {% if page < total_pages - 2 %}
+        {% if page < total_pages - 3 %}<li class="page-item disabled"><span class="page-link">…</span></li>{% endif %}
+        <li class="page-item"><a class="page-link" href="{{ url_for('data_pelanggan', page=total_pages, q=q) }}">{{ total_pages }}</a></li>
+      {% endif %}
+
+      <li class="page-item {{ 'disabled' if page == total_pages }}">
+        <a class="page-link" href="{{ url_for('data_pelanggan', page=page+1, q=q) if page < total_pages else '#' }}">&raquo;</a>
+      </li>
+    </ul>
+  </nav>
+  {% else %}
+  <div class="text-center text-muted py-5">
+    <i class="bi bi-people fs-1 d-block mb-2"></i>
+    Belum ada data pelanggan. <a href="{{ url_for('upload') }}">Upload data sekarang</a>.
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Karakteristik Cluster - PDAM Baqa{% endblock %}
+
+{% block content %}
+<div class="page-title">Karakteristik Cluster</div>
+<div class="page-subtitle">Rata-rata dihitung dari hasil clustering aktual. Peringkat Rendah/Sedang/Tinggi ditentukan berdasarkan Average Tagihan aktual.</div>
+
+{% if not has_cluster %}
+<div class="panel text-center py-5">
+  <i class="bi bi-diagram-3 fs-1 text-muted mb-2"></i>
+  <p class="text-muted mb-0">Jalankan K-Means Clustering terlebih dahulu.</p>
+  <a href="{{ url_for('validasi_k') }}" class="btn btn-primary-app mt-3">Ke Validasi K</a>
+</div>
+{% else %}
+
+<div class="panel mb-3">
+  <div class="table-responsive">
+    <table class="table-app w-100">
+      <thead>
+        <tr>
+          <th>Cluster</th>
+          <th class="text-end">Jumlah Pelanggan</th>
+          <th class="text-end">Rata-rata Pemakaian (m3)</th>
+          <th class="text-end">Rata-rata Tagihan (Rp)</th>
+          <th class="text-end">Rata-rata Total Tagihan (Rp)</th>
+          <th class="text-end">Rata-rata Jumlah Periode</th>
+          <th>Golongan Dominan</th>
+          <th>Peringkat Tagihan</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td><strong>Cluster {{ r.cluster_label|clabel }}</strong></td>
+          <td class="text-end">{{ r.jumlah_pelanggan }} ({{ r.persentase }}%)</td>
+          <td class="text-end">{{ "{:,.2f}".format(r.rata_avg_pakai) }}</td>
+          <td class="text-end">Rp {{ "{:,.0f}".format(r.rata_avg_tagihan) }}</td>
+          <td class="text-end">Rp {{ "{:,.0f}".format(r.rata_total_tagihan) }}</td>
+          <td class="text-end">{{ "{:,.1f}".format(r.rata_jumlah_periode) }}</td>
+          <td>{% if r.dominan_golongan %}{{ r.dominan_golongan.kode }} - {{ r.dominan_golongan.nama }}{% else %}-{% endif %}</td>
+          <td>
+            <span class="pill" style="background:{{ '#fde8e8' if r.peringkat=='Tinggi' else ('#eafaf3' if r.peringkat=='Rendah' else '#fff3e0') }};color:{{ '#e0473c' if r.peringkat=='Tinggi' else ('#1baf7a' if r.peringkat=='Rendah' else '#e8720c') }};">
+              {{ r.peringkat }}
+            </span>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="panel mb-3">
+  <div class="panel-title mb-2">Perbandingan Rata-rata Tagihan Antar Cluster</div>
+  <canvas id="tagihanChart" height="110"></canvas>
+</div>
+
+<div class="panel">
+  <div class="panel-title mb-3">Interpretasi Cluster (berdasarkan hasil data)</div>
+  {% for r in rows %}
+  <div class="info-row" style="align-items:flex-start;">
+    <span class="info-label" style="min-width:140px;">Cluster {{ r.cluster_label|clabel }} ({{ r.peringkat }})</span>
+    <span class="info-value" style="text-align:left;">
+      {% if r.peringkat == 'Rendah' %}
+        Kelompok pelanggan dengan pola pemakaian dan tagihan relatif rendah dibanding cluster lain.
+      {% elif r.peringkat == 'Tinggi' %}
+        Kelompok pelanggan dengan pola pemakaian dan tagihan tinggi, ditandai rata-rata tagihan dan total tagihan yang jauh di atas cluster lain.
+      {% else %}
+        Kelompok pelanggan dengan pola pemakaian dan tagihan sedang, umumnya merupakan mayoritas pelanggan dengan riwayat pemakaian yang konsisten.
+      {% endif %}
+      {% if r.dominan_golongan %}Golongan dominan pada cluster ini adalah <strong>{{ r.dominan_golongan.kode }} ({{ r.dominan_golongan.nama }})</strong>, mencakup {{ r.dominan_golongan.persen }}% pelanggan di cluster ini.{% endif %}
+    </span>
+  </div>
+  {% endfor %}
+</div>
+
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+{% if has_cluster %}
+<script>
+const rows = {{ rows | tojson }};
+new Chart(document.getElementById('tagihanChart'), {
+  type: 'bar',
+  data: {
+    labels: rows.map(r => 'Cluster ' + (r.cluster_label + 1)),
+    datasets: [{ label: 'Rata-rata Tagihan (Rp)', data: rows.map(r => r.rata_avg_tagihan), backgroundColor: '#2f6fed' }]
+  },
+  options: { plugins: { legend: { display: false } } }
+});
+</script>
+{% endif %}
+{% endblock %}

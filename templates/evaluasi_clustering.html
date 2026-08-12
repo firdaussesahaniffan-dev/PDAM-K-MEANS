@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}Evaluasi Clustering - PDAM Baqa{% endblock %}
+
+{% block breadcrumb %}
+<nav aria-label="breadcrumb" class="mb-2">
+  <ol class="breadcrumb small">
+    <li class="breadcrumb-item"><a href="{{ url_for('dashboard') }}">Dashboard</a></li>
+    <li class="breadcrumb-item active">Evaluasi Clustering</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-title">Evaluasi Clustering</div>
+<div class="page-subtitle">Evaluasi kualitas hasil K-Means untuk K = 2, 3, 4, 5, 6</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="panel h-100">
+      <div class="panel-title"><i class="bi bi-graph-down-arrow me-1"></i> A. Elbow Method (SSE)</div>
+      <canvas id="elbowChart" height="240"></canvas>
+      <div class="table-responsive mt-3">
+        <table class="table table-app table-sm mb-0">
+          <thead><tr><th>K</th><th>SSE</th></tr></thead>
+          <tbody>
+            {% for r in subset %}
+            <tr><td>{{ r.k }}</td><td>{{ "%.4f"|format(r.sse) }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="alert alert-info mt-3 mb-0 small">
+        <i class="bi bi-info-circle-fill me-1"></i> {{ elbow_narrative }}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="panel h-100">
+      <div class="panel-title"><i class="bi bi-bullseye me-1"></i> B. Silhouette Score</div>
+      <canvas id="silhouetteChart" height="240"></canvas>
+      <div class="table-responsive mt-3">
+        <table class="table table-app table-sm mb-0">
+          <thead><tr><th>K</th><th>Silhouette Score</th><th>Keterangan</th></tr></thead>
+          <tbody>
+            {% for r in subset %}
+            <tr class="{{ 'table-success' if best and r.k == best.k }}">
+              <td>{{ r.k }}</td>
+              <td>{{ "%.4f"|format(r.silhouette_score) if r.silhouette_score is not none else "-" }}</td>
+              <td>
+                {% if best and r.k == best.k %}
+                  <span class="pill" style="background:#eafaf3;color:#1baf7a;">Terbaik</span>
+                {% else %}
+                  -
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="alert alert-success mt-3 mb-0 small">
+        <i class="bi bi-check-circle-fill me-1"></i> {{ silhouette_narrative }}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="text-end mt-3">
+  <a href="{{ url_for('pemilihan_k') }}" class="btn btn-primary-app">
+    Lanjut ke Pemilihan Nilai K <i class="bi bi-arrow-right ms-1"></i>
+  </a>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const ks = {{ subset | map(attribute='k') | list | tojson }};
+const sse = {{ subset | map(attribute='sse') | list | tojson }};
+const sil = {{ subset | map(attribute='silhouette_score') | list | tojson }};
+const bestK = {{ (best.k if best else None) | tojson }};
+
+new Chart(document.getElementById('elbowChart'), {
+  type: 'line',
+  data: {
+    labels: ks,
+    datasets: [{
+      label: 'SSE', data: sse, borderColor: '#2f6fed',
+      backgroundColor: 'rgba(47,111,237,0.12)', tension: 0.25, fill: true,
+      pointBackgroundColor: '#2f6fed', pointRadius: 5,
+    }]
+  },
+  options: {
+    plugins: { legend: { display: false }, tooltip: { enabled: true } },
+    scales: { x: { title: { display: true, text: 'k' } }, y: { title: { display: true, text: 'SSE' } } }
+  }
+});
+
+new Chart(document.getElementById('silhouetteChart'), {
+  type: 'line',
+  data: {
+    labels: ks,
+    datasets: [{
+      label: 'Silhouette Score', data: sil, borderColor: '#17b7a6',
+      backgroundColor: 'rgba(23,183,166,0.12)', tension: 0.25, fill: true,
+      pointBackgroundColor: ks.map(k => k === bestK ? '#1baf7a' : '#17b7a6'),
+      pointRadius: ks.map(k => k === bestK ? 8 : 5),
+    }]
+  },
+  options: {
+    plugins: { legend: { display: false }, tooltip: { enabled: true } },
+    scales: { x: { title: { display: true, text: 'k' } }, y: { title: { display: true, text: 'Silhouette Score' } } }
+  }
+});
+</script>
+{% endblock %}

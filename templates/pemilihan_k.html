@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}Pemilihan Nilai K - PDAM Baqa{% endblock %}
+
+{% block breadcrumb %}
+<nav aria-label="breadcrumb" class="mb-2">
+  <ol class="breadcrumb small">
+    <li class="breadcrumb-item"><a href="{{ url_for('dashboard') }}">Dashboard</a></li>
+    <li class="breadcrumb-item"><a href="{{ url_for('evaluasi_clustering') }}">Evaluasi Clustering</a></li>
+    <li class="breadcrumb-item active">Pemilihan Nilai K</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-title">Pemilihan Nilai K Terbaik</div>
+<div class="page-subtitle">Rekap Elbow Method &amp; Silhouette Score (k=1..10) dan kesimpulan otomatis jumlah cluster terbaik</div>
+
+{% if conclusion %}
+<div class="panel mb-3" style="border-left:6px solid #1baf7a;">
+  <div class="d-flex align-items-center gap-3 flex-wrap">
+    <div>
+      <div class="text-muted small text-uppercase fw-semibold">Jumlah Cluster Terbaik</div>
+      <div style="font-size:2.5rem; font-weight:700; color:#1baf7a;">K = {{ conclusion.k }}</div>
+    </div>
+    <div class="flex-grow-1">
+      <div class="text-muted small text-uppercase fw-semibold mb-1">Alasan</div>
+      <p class="mb-0">{{ conclusion.alasan }}</p>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="panel h-100">
+      <div class="panel-title">Grafik Elbow (semua k)</div>
+      <canvas id="elbowChartFull" height="240"></canvas>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="panel h-100">
+      <div class="panel-title">Grafik Silhouette (semua k)</div>
+      <canvas id="silhouetteChartFull" height="240"></canvas>
+    </div>
+  </div>
+</div>
+
+<div class="panel mt-3">
+  <div class="panel-title">Tabel Lengkap Hasil Validasi</div>
+  <div class="table-responsive">
+    <table class="table table-app table-sm mb-0" id="tabelValidasi">
+      <thead><tr><th>k</th><th>SSE</th><th>Silhouette Score</th></tr></thead>
+      <tbody>
+        {% for r in all_rows %}
+        <tr class="{{ 'table-success' if conclusion and r.k == conclusion.k }}">
+          <td>{{ r.k }}</td>
+          <td>{{ "%.4f"|format(r.sse) }}</td>
+          <td>{{ "%.4f"|format(r.silhouette_score) if r.silhouette_score is not none else "-" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="d-flex gap-2 mt-3">
+  <a href="{{ url_for('hasil_cluster') }}" class="btn btn-primary-app">
+    Lanjut ke Clustering Final <i class="bi bi-arrow-right ms-1"></i>
+  </a>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+$(document).ready(function () {
+  $('#tabelValidasi').DataTable({ paging: false, searching: false, info: false, order: [[0, 'asc']] });
+});
+
+const ks = {{ all_rows | map(attribute='k') | list | tojson }};
+const sse = {{ all_rows | map(attribute='sse') | list | tojson }};
+const sil = {{ all_rows | map(attribute='silhouette_score') | list | tojson }};
+const bestK = {{ (conclusion.k if conclusion else None) | tojson }};
+
+new Chart(document.getElementById('elbowChartFull'), {
+  type: 'line',
+  data: {
+    labels: ks,
+    datasets: [{
+      label: 'SSE', data: sse, borderColor: '#2f6fed',
+      backgroundColor: 'rgba(47,111,237,0.12)', tension: 0.25, fill: true,
+      pointBackgroundColor: ks.map(k => k === bestK ? '#e0473c' : '#2f6fed'),
+      pointRadius: ks.map(k => k === bestK ? 8 : 3),
+    }]
+  },
+  options: { plugins: { legend: { display: false } }, scales: { x: { title: { display: true, text: 'k' } } } }
+});
+
+new Chart(document.getElementById('silhouetteChartFull'), {
+  type: 'line',
+  data: {
+    labels: ks,
+    datasets: [{
+      label: 'Silhouette Score', data: sil, borderColor: '#17b7a6',
+      backgroundColor: 'rgba(23,183,166,0.12)', tension: 0.25, fill: true, spanGaps: true,
+      pointBackgroundColor: ks.map(k => k === bestK ? '#e0473c' : '#17b7a6'),
+      pointRadius: ks.map(k => k === bestK ? 8 : 3),
+    }]
+  },
+  options: { plugins: { legend: { display: false } }, scales: { x: { title: { display: true, text: 'k' } } } }
+});
+</script>
+{% endblock %}

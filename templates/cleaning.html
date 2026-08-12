@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Cleaning - PDAM Baqa{% endblock %}
+
+{% block content %}
+<div class="page-title">Data Cleaning</div>
+<div class="page-subtitle">Ringkasan proses pembersihan data mentah sebelum dipakai untuk clustering</div>
+
+<div class="panel mb-3">
+  <div class="panel-title mb-3">Ringkasan Metodologi Penelitian</div>
+  <p class="text-muted small">
+    Data transaksi bulanan pelanggan periode 2020-2023 dibersihkan melalui 2 tahap sebelum diagregasi
+    menjadi data per-pelanggan (yang diunggah ke aplikasi ini):
+  </p>
+  <div class="row g-2">
+    <div class="col-md-4">
+      <div class="info-row" style="flex-direction:column;align-items:flex-start;">
+        <span class="info-label">1. Buang data luar periode</span>
+        <span class="info-value">Transaksi dengan kode periode di luar rentang 2020-2023 (arsip tahun lain yang ikut tercatat) dikeluarkan.</span>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="info-row" style="flex-direction:column;align-items:flex-start;">
+        <span class="info-label">2. Buang tagihan bernilai 0</span>
+        <span class="info-value">Baris dengan nilai Tagihan = 0 (kemungkinan sambungan tidak aktif/error pencatatan) dikeluarkan.</span>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="info-row" style="flex-direction:column;align-items:flex-start;">
+        <span class="info-label">3. Agregasi per pelanggan</span>
+        <span class="info-value">Data bulanan yang tersisa dirata-ratakan per No. Sambungan menjadi Average Pemakaian, Average Tagihan, Total Tagihan, dan Jumlah Periode.</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="panel mb-3">
+  <div class="panel-title mb-3">Status Data Saat Ini (di Aplikasi)</div>
+  {% if n_raw == 0 %}
+  <p class="text-muted mb-0">Belum ada data diunggah. Silakan upload data pelanggan yang sudah teragregasi (format: No Samb, Nama, Gol, Nama Golongan, Alamat, Average Pemakaian, Average Tagihan, Total Tagihan, Jumlah Periode).</p>
+  <a href="{{ url_for('upload') }}" class="btn btn-primary-app mt-2">Upload Data</a>
+  {% else %}
+  <div class="row g-3">
+    <div class="col-6 col-md-3">
+      <div class="info-row" style="flex-direction:column;align-items:flex-start;">
+        <span class="info-label">BARIS DIUNGGAH</span>
+        <span class="info-value fs-4">{{ meta.n_uploaded_total if meta.n_uploaded_total is not none else n_raw }}</span>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="info-row" style="flex-direction:column;align-items:flex-start;">
+        <span class="info-label">DIBUANG (DATA KOSONG/TIDAK VALID)</span>
+        <span class="info-value fs-4">{{ meta.n_dropped_missing or 0 }}</span>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="info-row" style="flex-direction:column;align-items:flex-start;">
+        <span class="info-label">TERSIMPAN BERSIH</span>
+        <span class="info-value fs-4">{{ n_raw }}</span>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="info-row" style="flex-direction:column;align-items:flex-start;">
+        <span class="info-label">DITANDAI OUTLIER</span>
+        <span class="info-value fs-4">{{ n_outlier }}</span>
+      </div>
+    </div>
+  </div>
+  <p class="text-muted small mt-3 mb-0">
+    <i class="bi bi-info-circle me-1"></i>
+    Aplikasi ini menerima data yang SUDAH teragregasi per pelanggan (sesuai alur penelitian: agregasi dilakukan sekali di tahap awal, sebelum data dianalisis lebih lanjut). Baris dengan nilai kosong/non-numerik pada kolom fitur akan otomatis dibuang saat upload. Pelanggan dengan nilai ekstrem (outlier) tetap disimpan & ditampilkan di Data Pelanggan, tapi dikecualikan dari perhitungan Validasi K &amp; K-Means (lihat halaman Validasi Jumlah K untuk detail).
+  </p>
+  {% endif %}
+</div>
+{% endblock %}

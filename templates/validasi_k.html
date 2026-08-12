@@ -1,0 +1,237 @@
+{% extends "base.html" %}
+{% block title %}Validasi K - PDAM Baqa{% endblock %}
+
+{% block content %}
+<div class="page-title">Validasi Jumlah Cluster (K)</div>
+<div class="page-subtitle">Evaluasi 4 metrik: Elbow (SSE), Silhouette Score, Davies-Bouldin Index, Calinski-Harabasz Index — k = 1..10, parameter: init='k-means++', n_init=10, random_state=42</div>
+
+<div class="step-indicator">
+  <div class="step-pill done"><i class="bi bi-check-circle-fill"></i> Upload Data</div>
+  <span class="step-arrow"><i class="bi bi-chevron-right"></i></span>
+  <div class="step-pill done"><i class="bi bi-check-circle-fill"></i> Normalisasi</div>
+  <span class="step-arrow"><i class="bi bi-chevron-right"></i></span>
+  <div class="step-pill current"><i class="bi bi-3-circle-fill"></i> Validasi K</div>
+  <span class="step-arrow"><i class="bi bi-chevron-right"></i></span>
+  <div class="step-pill"><i class="bi bi-4-circle"></i> Clustering</div>
+  <span class="step-arrow"><i class="bi bi-chevron-right"></i></span>
+  <div class="step-pill"><i class="bi bi-5-circle"></i> Hasil & Insight</div>
+</div>
+
+<div class="panel mb-3">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div>
+      <div class="panel-title mb-1">Jalankan Validasi K</div>
+      <p class="text-muted small mb-0">Menjalankan KMeans untuk setiap k dari 1 sampai 10 pada data ternormalisasi.</p>
+    </div>
+    <form method="post">
+      <button type="submit" class="btn btn-primary-app">
+        <i class="bi bi-lightning-fill me-1"></i> {{ "Jalankan Ulang Validasi" if metrics else "Jalankan Validasi K" }}
+      </button>
+    </form>
+  </div>
+</div>
+
+{% if metrics %}
+
+{% if recommendation %}
+<div class="panel mb-3" style="border-left:4px solid #2f6fed;">
+  <div class="d-flex align-items-center gap-2 mb-2">
+    <i class="bi bi-stars fs-4" style="color:#2f6fed;"></i>
+    <div class="panel-title mb-0">Rekomendasi &amp; Justifikasi Otomatis Pemilihan K</div>
+  </div>
+  <div class="row g-2 mb-2">
+    <div class="col-6 col-md-3">
+      <div class="info-row"><span class="info-label">ELBOW METHOD</span><span class="info-value">k = {{ recommendation.elbow_k }}</span></div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="info-row"><span class="info-label">SILHOUETTE TERBAIK</span><span class="info-value">k = {{ recommendation.best_silhouette_k if recommendation.best_silhouette_k is not none else "-" }}</span></div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="info-row"><span class="info-label">DBI TERENDAH</span><span class="info-value">k = {{ recommendation.best_dbi_k if recommendation.best_dbi_k is not none else "-" }}</span></div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="info-row"><span class="info-label">CH TERTINGGI</span><span class="info-value">k = {{ recommendation.best_ch_k if recommendation.best_ch_k is not none else "-" }}</span></div>
+    </div>
+  </div>
+  <div class="d-flex align-items-start gap-2">
+    <span class="pill" style="background:#eafaf3;color:#1baf7a;white-space:nowrap;">
+      Rekomendasi: k = {{ recommendation.recommended_k }} ({{ recommendation.agreement_count }}/4 metrik sepakat)
+    </span>
+  </div>
+  {% for para in (recommendation.narrative_paragraphs or [recommendation.narrative]) %}
+  <p class="small mt-2 mb-0">{{ para }}</p>
+  {% endfor %}
+</div>
+{% endif %}
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="panel h-100">
+      <div class="panel-title">Elbow Method (SSE)</div>
+      <canvas id="elbowChart" height="240"></canvas>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="panel h-100">
+      <div class="panel-title">Silhouette Score</div>
+      <canvas id="silhouetteChart" height="240"></canvas>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="panel h-100">
+      <div class="panel-title">Davies-Bouldin Index (makin kecil makin baik)</div>
+      <canvas id="dbiChart" height="240"></canvas>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="panel h-100">
+      <div class="panel-title">Calinski-Harabasz Index (makin besar makin baik)</div>
+      <canvas id="chChart" height="240"></canvas>
+    </div>
+  </div>
+</div>
+
+<div class="panel mt-3">
+  <div class="panel-title">Tabel Hasil Validasi (4 Metrik)</div>
+  <div class="table-responsive">
+    <table class="table table-app mb-0">
+      <thead><tr><th>k</th><th>SSE</th><th>Silhouette Score</th><th>Interpretasi</th><th>Davies-Bouldin</th><th>Interpretasi</th><th>Calinski-Harabasz</th><th>Interpretasi</th></tr></thead>
+      <tbody>
+        {% for m in metrics_interpreted %}
+        <tr {% if recommendation and m.k == recommendation.recommended_k %}style="background:#eafaf3;"{% endif %}>
+          <td><strong>{{ m.k }}</strong>{% if recommendation and m.k == recommendation.recommended_k %} <i class="bi bi-star-fill" style="color:#1baf7a;" title="Direkomendasikan"></i>{% endif %}</td>
+          <td>{{ "%.4f"|format(m.sse) }}</td>
+          <td>{{ "%.4f"|format(m.silhouette) if m.silhouette is not none else "-" }}</td>
+          <td><span class="small text-muted">{{ m.sil_label }}</span></td>
+          <td>{{ "%.4f"|format(m.dbi) if m.dbi is not none else "-" }}</td>
+          <td><span class="small text-muted">{{ m.dbi_label }}</span></td>
+          <td>{{ "%.2f"|format(m.ch) if m.ch is not none else "-" }}</td>
+          <td><span class="small text-muted">{{ m.ch_label }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="text-muted small mt-2 mb-0">
+    Bandingkan tabel ini dengan tabel referensi manual Excel Anda. Perbedaan kecil wajar terjadi karena
+    inisialisasi centroid berbeda metode (Excel: 1x percobaan berbasis persentil, scikit-learn: k-means++ dengan n_init=10).
+  </p>
+</div>
+
+<div class="panel mt-3">
+  <div class="panel-title">Legenda / Ambang Interpretasi Metrik</div>
+  <div class="table-responsive">
+    <table class="table table-app table-sm mb-0">
+      <thead><tr><th>Metrik</th><th>Rentang</th><th>Arti</th></tr></thead>
+      <tbody>
+        <tr><td rowspan="4"><strong>Silhouette Score</strong></td><td>&gt; 0.70</td><td>Struktur cluster sangat kuat</td></tr>
+        <tr><td>0.50 – 0.70</td><td>Struktur cluster wajar / dapat diandalkan</td></tr>
+        <tr><td>0.25 – 0.50</td><td>Struktur cluster lemah, perlu hati-hati</td></tr>
+        <tr><td>&lt; 0.25</td><td>Tidak ditemukan struktur cluster berarti</td></tr>
+        <tr><td rowspan="4"><strong>Davies-Bouldin Index</strong></td><td>&lt; 0.5</td><td>Sangat baik</td></tr>
+        <tr><td>0.5 – 1.0</td><td>Baik</td></tr>
+        <tr><td>1.0 – 1.5</td><td>Cukup</td></tr>
+        <tr><td>&gt; 1.5</td><td>Kurang baik, indikasi tumpang tindih</td></tr>
+        <tr><td><strong>Calinski-Harabasz</strong></td><td colspan="2">Tidak ada ambang mutlak — dibandingkan RELATIF antar k pada dataset yang sama, makin besar makin baik.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="text-muted small mt-2 mb-0">Referensi ambang Silhouette: Kaufman &amp; Rousseeuw (1990). Referensi ambang DBI: umum dipakai pada riset segmentasi berbasis K-Means.</p>
+</div>
+
+<div class="text-end mt-3">
+  <a href="{{ url_for('hasil_cluster') }}" class="btn btn-primary-app">
+    Lanjut ke Clustering Final <i class="bi bi-arrow-right ms-1"></i>
+  </a>
+</div>
+{% else %}
+<div class="panel text-center text-muted py-5">
+  <i class="bi bi-graph-up-arrow fs-1 d-block mb-2"></i>
+  Klik "Jalankan Validasi K" untuk melihat grafik Elbow Method dan Silhouette Score.
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+{% if metrics %}
+<script>
+const ks = {{ metrics | map(attribute='k') | list | tojson }};
+const sse = {{ metrics | map(attribute='sse') | list | tojson }};
+const sil = {{ metrics | map(attribute='silhouette_score') | list | tojson }};
+
+new Chart(document.getElementById('elbowChart'), {
+  type: 'line',
+  data: {
+    labels: ks,
+    datasets: [{
+      label: 'SSE',
+      data: sse,
+      borderColor: '#2f6fed',
+      backgroundColor: 'rgba(47,111,237,0.12)',
+      tension: 0.25,
+      fill: true,
+      pointBackgroundColor: '#2f6fed',
+    }]
+  },
+  options: { plugins: { legend: { display: false } }, scales: { x: { title: { display: true, text: 'k' } } } }
+});
+
+new Chart(document.getElementById('silhouetteChart'), {
+  type: 'line',
+  data: {
+    labels: ks,
+    datasets: [{
+      label: 'Silhouette Score',
+      data: sil,
+      borderColor: '#17b7a6',
+      backgroundColor: 'rgba(23,183,166,0.12)',
+      tension: 0.25,
+      fill: true,
+      pointBackgroundColor: '#17b7a6',
+      spanGaps: true,
+    }]
+  },
+  options: { plugins: { legend: { display: false } }, scales: { x: { title: { display: true, text: 'k' } } } }
+});
+
+const dbi = {{ metrics | map(attribute='davies_bouldin') | list | tojson }};
+const ch = {{ metrics | map(attribute='calinski_harabasz') | list | tojson }};
+
+new Chart(document.getElementById('dbiChart'), {
+  type: 'line',
+  data: {
+    labels: ks,
+    datasets: [{
+      label: 'Davies-Bouldin Index',
+      data: dbi,
+      borderColor: '#f0862c',
+      backgroundColor: 'rgba(240,134,44,0.12)',
+      tension: 0.25,
+      fill: true,
+      pointBackgroundColor: '#f0862c',
+      spanGaps: true,
+    }]
+  },
+  options: { plugins: { legend: { display: false } }, scales: { x: { title: { display: true, text: 'k' } } } }
+});
+
+new Chart(document.getElementById('chChart'), {
+  type: 'line',
+  data: {
+    labels: ks,
+    datasets: [{
+      label: 'Calinski-Harabasz Index',
+      data: ch,
+      borderColor: '#8e5ce8',
+      backgroundColor: 'rgba(142,92,232,0.12)',
+      tension: 0.25,
+      fill: true,
+      pointBackgroundColor: '#8e5ce8',
+      spanGaps: true,
+    }]
+  },
+  options: { plugins: { legend: { display: false } }, scales: { x: { title: { display: true, text: 'k' } } } }
+});
+</script>
+{% endif %}
+{% endblock %}

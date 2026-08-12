@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}PDAM Baqa - Sistem Analisis{% endblock %}</title>
+
+<link href="https://cdnjs.cloudflare.com/ajax/libs/twitter-bootstrap/5.3.2/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.11.3/font/bootstrap-icons.min.css">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+{% block extra_head %}{% endblock %}
+</head>
+<body>
+
+<button class="btn btn-primary d-md-none position-fixed m-2" style="z-index:1100;" onclick="document.querySelector('.sidebar').classList.toggle('open')">
+  <i class="bi bi-list"></i>
+</button>
+
+<nav class="sidebar" id="sidebar">
+  <div class="brand">
+    <div class="brand-icon"><i class="bi bi-droplet-fill"></i></div>
+    <div class="brand-text">
+      <div class="title">PDAM Baqa</div>
+      <div class="subtitle">Sistem Analisis</div>
+    </div>
+  </div>
+
+  <div class="section-label">UTAMA</div>
+  <a href="{{ url_for('dashboard') }}" class="nav-link {{ 'active' if request.endpoint == 'dashboard' }}">
+    <span class="nav-icon"><i class="bi bi-pie-chart-fill"></i></span> Dashboard
+  </a>
+
+  <div class="section-label">DATA</div>
+  <a href="{{ url_for('data_pelanggan') }}" class="nav-link {{ 'active' if request.endpoint == 'data_pelanggan' }}">
+    <span class="nav-icon"><i class="bi bi-people-fill"></i></span> Data Pelanggan
+  </a>
+  <a href="{{ url_for('upload') }}" class="nav-link {{ 'active' if request.endpoint == 'upload' }}">
+    <span class="nav-icon"><i class="bi bi-file-earmark-arrow-up-fill"></i></span> Upload Data
+  </a>
+  <a href="{{ url_for('cleaning') }}" class="nav-link {{ 'active' if request.endpoint == 'cleaning' }}">
+    <span class="nav-icon"><i class="bi bi-funnel-fill"></i></span> Cleaning
+  </a>
+
+  <div class="section-label">ANALISIS</div>
+  <a href="{{ url_for('eda') }}" class="nav-link {{ 'active' if request.endpoint == 'eda' }}">
+    <span class="nav-icon"><i class="bi bi-bar-chart-fill"></i></span> EDA
+  </a>
+  <a href="{{ url_for('normalisasi') }}" class="nav-link {{ 'active' if request.endpoint == 'normalisasi' }}">
+    <span class="nav-icon"><i class="bi bi-sliders"></i></span> Normalisasi
+  </a>
+  <a href="{{ url_for('validasi_k') }}" class="nav-link {{ 'active' if request.endpoint == 'validasi_k' }}">
+    <span class="nav-icon"><i class="bi bi-graph-up-arrow"></i></span> Validasi Jumlah K
+  </a>
+  <a href="{{ url_for('centroid_awal') }}" class="nav-link {{ 'active' if request.endpoint == 'centroid_awal' }}">
+    <span class="nav-icon"><i class="bi bi-bullseye"></i></span> Centroid Awal
+  </a>
+  <a href="{{ url_for('proses_kmeans') }}" class="nav-link {{ 'active' if request.endpoint == 'proses_kmeans' }}">
+    <span class="nav-icon"><i class="bi bi-arrow-repeat"></i></span> Proses K-Means
+  </a>
+  <a href="{{ url_for('hasil_cluster') }}" class="nav-link {{ 'active' if request.endpoint in ['hasil_cluster','clustering_final'] }}">
+    <span class="nav-icon"><i class="bi bi-diagram-3-fill"></i></span> K-Means Clustering
+  </a>
+  <a href="{{ url_for('karakteristik_cluster') }}" class="nav-link {{ 'active' if request.endpoint == 'karakteristik_cluster' }}">
+    <span class="nav-icon"><i class="bi bi-collection-fill"></i></span> Karakteristik Cluster
+  </a>
+  <a href="{{ url_for('analisis_golongan') }}" class="nav-link {{ 'active' if request.endpoint == 'analisis_golongan' }}">
+    <span class="nav-icon"><i class="bi bi-tags-fill"></i></span> Analisis Golongan
+  </a>
+  <a href="{{ url_for('rekomendasi') }}" class="nav-link {{ 'active' if request.endpoint == 'rekomendasi' }}">
+    <span class="nav-icon"><i class="bi bi-lightbulb-fill"></i></span> Rekomendasi
+  </a>
+
+  <div class="section-label">EXPORT</div>
+  <a href="{{ url_for('export_excel') }}" class="nav-link">
+    <span class="nav-icon"><i class="bi bi-file-earmark-excel-fill"></i></span> Export Excel
+  </a>
+  <a href="{{ url_for('export_pdf') }}" class="nav-link">
+    <span class="nav-icon"><i class="bi bi-file-earmark-pdf-fill"></i></span> Export PDF
+  </a>
+
+</nav>
+
+<div class="main-content">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      {% for category, message in messages %}
+        <div class="alert alert-{{ 'danger' if category=='danger' else ('warning' if category=='warning' else 'success') }} alert-dismissible fade show" role="alert">
+          {{ message }}
+          <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+      {% endfor %}
+    {% endif %}
+  {% endwith %}
+
+  {% block content %}{% endblock %}
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/twitter-bootstrap/5.3.2/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+{% block extra_scripts %}{% endblock %}
+</body>
+</html>

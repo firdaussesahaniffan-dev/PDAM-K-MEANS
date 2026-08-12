@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Golongan Pelanggan - PDAM Baqa{% endblock %}
+
+{% block breadcrumb %}
+<nav aria-label="breadcrumb" class="mb-2">
+  <ol class="breadcrumb small">
+    <li class="breadcrumb-item"><a href="{{ url_for('dashboard') }}">Dashboard</a></li>
+    <li class="breadcrumb-item active">Golongan Pelanggan</li>
+  </ol>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-title">Golongan Pelanggan PDAM</div>
+<div class="page-subtitle">Informasi resmi golongan pelanggan Perumda Tirta Kencana Kota Samarinda</div>
+
+{% if not has_golongan_column %}
+<div class="alert alert-warning">
+  <i class="bi bi-exclamation-triangle-fill me-1"></i>
+  Dataset yang saat ini diunggah belum memiliki kolom golongan pelanggan resmi (D1, D2, P1, dst.),
+  sehingga analisis otomatis "hubungan cluster dengan golongan pelanggan" belum bisa dijalankan.
+  Halaman ini tetap menampilkan referensi informasi baku golongan pelanggan sebagai bahan skripsi.
+  Jika data dengan kolom golongan tersedia di kemudian hari, analisis distribusi golongan per cluster
+  bisa diaktifkan tanpa mengubah struktur aplikasi yang sudah ada.
+</div>
+{% endif %}
+
+<div class="row g-3">
+  {% for g in golongan_list %}
+  <div class="col-md-6 col-lg-4">
+    <div class="panel h-100" style="border-top:5px solid {{ g.warna }};">
+      <div class="d-flex align-items-center gap-2 mb-2">
+        <div style="width:44px;height:44px;border-radius:10px;background:{{ g.warna }}22;display:flex;align-items:center;justify-content:center;">
+          <i class="bi {{ g.icon }}" style="font-size:1.3rem;color:{{ g.warna }};"></i>
+        </div>
+        <div>
+          <div class="fw-bold" style="font-size:1.05rem;">{{ g.kode }}</div>
+          <div class="text-muted small">{{ g.nama }}</div>
+        </div>
+      </div>
+      <p class="small mb-0">{{ g.deskripsi }}</p>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}
